@@ -165,15 +165,68 @@ namespace MMEntrenamiento.Application.Services
             var membresia = await _unitOfWork.Membresias.GetByIdAsync(id);
             if (membresia == null) return (false, "La membresía no existe.");
 
+            var creditosAnteriores = membresia.CreditosOtorgados;
+            var diferencia = request.CreditosOtorgados - creditosAnteriores;
+
             membresia.Nombre = request.Nombre;
             membresia.CreditosOtorgados = request.CreditosOtorgados;
             membresia.LimiteTurnosFijos = request.LimiteTurnosFijos;
             membresia.Precio = request.Precio;
 
             _unitOfWork.Membresias.Update(membresia);
+
+            var conflictos = new List<string>();
+            var carterasActualizadas = 0;
+
+            if (diferencia != 0)
+            {
+                var fechaActual = DateTime.UtcNow.AddHours(-3);
+                // Misma regla del día 15 que AsignarMembresiaAsync
+                bool afectaMesActual = fechaActual.Day <= 15;
+
+                var alumnos = (await _unitOfWork.Usuarios.FindAsync(
+                    u => u.MembresiaActual != null && u.MembresiaActual.Id == id)).ToList();
+
+                foreach (var alumno in alumnos)
+                {
+                    var carteras = await _unitOfWork.CreditosMes.FindAsync(
+                        c => c.UsuarioId == alumno.Id &&
+                             (c.Anio > fechaActual.Year || (c.Anio == fechaActual.Year && c.Mes >= fechaActual.Month)));
+
+                    foreach (var cartera in carteras)
+                    {
+                        bool esMesActual = cartera.Anio == fechaActual.Year && cartera.Mes == fechaActual.Month;
+                        if (esMesActual && !afectaMesActual) continue;
+
+                        // Se suma la diferencia (no se pisa) para conservar créditos extra otorgados
+                        var nuevoBase = cartera.CreditosBase + diferencia;
+
+                        if (cartera.CreditosUsados > nuevoBase)
+                        {
+                            conflictos.Add($"{alumno.NombreCompleto} ({cartera.Mes}/{cartera.Anio}): ya usó {cartera.CreditosUsados} y el nuevo total sería {nuevoBase}");
+                            continue;
+                        }
+
+                        cartera.CreditosBase = nuevoBase;
+                        _unitOfWork.CreditosMes.Update(cartera);
+                        carterasActualizadas++;
+                    }
+                }
+            }
+
             await _unitOfWork.CompleteAsync();
 
-            return (true, "Membresía actualizada exitosamente.");
+            var mensaje = "Membresía actualizada exitosamente.";
+            if (diferencia != 0)
+            {
+                mensaje += $" Se ajustaron {carterasActualizadas} cartera(s) de alumnos con esta membresía.";
+            }
+            if (conflictos.Count > 0)
+            {
+                mensaje += $" No se pudieron ajustar {conflictos.Count} cartera(s) porque quedarían en negativo, hay que resolverlas a mano: {string.Join("; ", conflictos)}.";
+            }
+
+            return (true, mensaje);
         }
 
         public async Task<(bool Exito, string Mensaje)> EliminarMembresiaAsync(int id)

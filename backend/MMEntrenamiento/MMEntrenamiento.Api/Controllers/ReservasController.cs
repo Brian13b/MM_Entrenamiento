@@ -87,6 +87,13 @@ namespace MMEntrenamiento.Api.Controllers
             return Ok(grilla);
         }
 
+        [HttpGet("dia-cerrado/{fecha}")]
+        public async Task<IActionResult> EstaDiaCerrado(DateOnly fecha)
+        {
+            var cerrado = await _reservaService.EstaDiaCerradoAsync(fecha);
+            return Ok(new { cerrado });
+        }
+
         [HttpGet("usuario/{usuarioId}")]
         [Authorize(Roles = "Admin, Profe")]
         public async Task<IActionResult> ObtenerTurnosDeUsuario(Guid usuarioId)

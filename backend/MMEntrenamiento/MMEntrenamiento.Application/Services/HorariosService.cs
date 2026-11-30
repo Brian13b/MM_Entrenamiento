@@ -150,6 +150,8 @@ namespace MMEntrenamiento.Application.Services
             var diaSemana = fecha.DayOfWeek;
 
             var reducido = await DisponibilidadHorarios.ObtenerReducidoAsync(_unitOfWork, fecha);
+            if (reducido?.Cerrado == true) return new List<TurnoDisponibleDto>();
+
             var horariosBase = (await _unitOfWork.Horarios.FindAsync(h => h.DiaSemana == diaSemana)).ToList();
 
             IEnumerable<Horario> horariosDelDia;
@@ -231,24 +233,9 @@ namespace MMEntrenamiento.Application.Services
             horarioReducido.NuevaHoraInicio = request.NuevaHoraInicio;
             horarioReducido.NuevaHoraFin = request.NuevaHoraFin;
             horarioReducido.Aplica = true;
+            horarioReducido.Cerrado = false;
 
-            int reservasCanceladas = 0;
-            foreach (var turno in turnosExistentes)
-            {
-                foreach (var reserva in turno.Reservas.Where(r => r.Estado == EstadoReserva.Activa))
-                {
-                    reservasCanceladas++;
-                    var creditoMes = await _unitOfWork.CreditosMes.FirstOrDefaultAsync(
-                        c => c.UsuarioId == reserva.UsuarioId && c.Anio == turno.Fecha.Year && c.Mes == turno.Fecha.Month);
-
-                    if (creditoMes != null && creditoMes.CreditosUsados > 0)
-                    {
-                        creditoMes.CreditosUsados--;
-                        _unitOfWork.CreditosMes.Update(creditoMes);
-                    }
-                }
-                _unitOfWork.Turnos.Delete(turno);
-            }
+            int reservasCanceladas = await CancelarReservasYBorrarTurnosAsync(turnosExistentes);
             await _unitOfWork.CompleteAsync();
 
             var horariosDelDia = await _unitOfWork.Horarios.FindAsync(h => h.DiaSemana == request.FechaFeriado.DayOfWeek);
@@ -290,6 +277,105 @@ namespace MMEntrenamiento.Application.Services
 
             await _unitOfWork.CompleteAsync();
             return (true, $"Feriado configurado. Se generaron {creados} turnos. Se cancelaron {reservasCanceladas} reservas antiguas.");
+        }
+
+        // Cancela las reservas activas (devolviendo el crédito) y borra los turnos recibidos.
+        // No guarda: el llamador hace el CompleteAsync.
+        private async Task<int> CancelarReservasYBorrarTurnosAsync(IEnumerable<Turno> turnos)
+        {
+            int reservasCanceladas = 0;
+            foreach (var turno in turnos)
+            {
+                foreach (var reserva in turno.Reservas.Where(r => r.Estado == EstadoReserva.Activa))
+                {
+                    reservasCanceladas++;
+                    var creditoMes = await _unitOfWork.CreditosMes.FirstOrDefaultAsync(
+                        c => c.UsuarioId == reserva.UsuarioId && c.Anio == turno.Fecha.Year && c.Mes == turno.Fecha.Month);
+
+                    if (creditoMes != null && creditoMes.CreditosUsados > 0)
+                    {
+                        creditoMes.CreditosUsados--;
+                        _unitOfWork.CreditosMes.Update(creditoMes);
+                    }
+                }
+                _unitOfWork.Turnos.Delete(turno);
+            }
+            return reservasCanceladas;
+        }
+
+        public async Task<(bool Exito, string Mensaje)> CerrarDiaAsync(CerrarDiaDto request)
+        {
+            if (request.FechaFeriado < DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-3)))
+                return (false, "No se puede cerrar una fecha pasada.");
+
+            var turnosExistentes = (await _unitOfWork.Turnos.FindAsync(
+                t => t.Fecha == request.FechaFeriado, t => t.Reservas)).ToList();
+
+            if (turnosExistentes.Any(t => t.Reservas.Any(r => r.Estado == EstadoReserva.Asistio || r.Estado == EstadoReserva.Ausente)))
+                return (false, "Ese día ya tiene asistencia registrada, no se puede cerrar.");
+
+            var registro = await _unitOfWork.HorariosReducidos.FirstOrDefaultAsync(r => r.FechaFeriado == request.FechaFeriado);
+            if (registro == null)
+            {
+                registro = new HorarioReducido { FechaFeriado = request.FechaFeriado };
+                await _unitOfWork.HorariosReducidos.AddAsync(registro);
+            }
+            registro.NuevaHoraInicio = default;
+            registro.NuevaHoraFin = default;
+            registro.Aplica = true;
+            registro.Cerrado = true;
+
+            int reservasCanceladas = await CancelarReservasYBorrarTurnosAsync(turnosExistentes);
+            await _unitOfWork.CompleteAsync();
+
+            return (true, $"Día cerrado. Se cancelaron {reservasCanceladas} reservas y se devolvieron los créditos.");
+        }
+
+        public async Task<(bool Exito, string Mensaje)> ReabrirDiaAsync(ReabrirDiaDto request)
+        {
+            if (request.FechaFeriado < DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-3)))
+                return (false, "No se puede restaurar una fecha pasada.");
+
+            var registro = await _unitOfWork.HorariosReducidos.FirstOrDefaultAsync(
+                r => r.FechaFeriado == request.FechaFeriado && r.Aplica);
+            if (registro == null)
+                return (false, "Ese día no tiene un cierre ni un horario reducido configurado.");
+
+            var turnosExistentes = (await _unitOfWork.Turnos.FindAsync(
+                t => t.Fecha == request.FechaFeriado, t => t.Reservas)).ToList();
+
+            if (turnosExistentes.Any(t => t.Reservas.Any(r => r.Estado == EstadoReserva.Asistio || r.Estado == EstadoReserva.Ausente)))
+                return (false, "Ese día ya tiene asistencia registrada, no se puede restaurar.");
+
+            registro.Aplica = false;
+            registro.Cerrado = false;
+
+            // Si era horario reducido hay turnos de feriado con reservas: se limpian para volver a la grilla normal.
+            // Si era día cerrado no hay turnos y esto no hace nada.
+            int reservasCanceladas = await CancelarReservasYBorrarTurnosAsync(turnosExistentes);
+            await _unitOfWork.CompleteAsync();
+
+            var detalle = reservasCanceladas > 0
+                ? $" Se cancelaron {reservasCanceladas} reservas del horario reducido y se devolvieron los créditos."
+                : string.Empty;
+            return (true, $"Día restaurado a la grilla normal. Los turnos fijos se regeneran en el próximo barrido nocturno.{detalle}");
+        }
+
+        public async Task<IEnumerable<DiaEspecialDto>> ObtenerDiasEspecialesAsync()
+        {
+            var hoy = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-3));
+            var registros = await _unitOfWork.HorariosReducidos.FindAsync(r => r.Aplica && r.FechaFeriado >= hoy);
+
+            return registros
+                .OrderBy(r => r.FechaFeriado)
+                .Select(r => new DiaEspecialDto
+                {
+                    Fecha = r.FechaFeriado,
+                    Cerrado = r.Cerrado,
+                    HoraInicio = r.Cerrado ? null : r.NuevaHoraInicio,
+                    HoraFin = r.Cerrado ? null : r.NuevaHoraFin
+                })
+                .ToList();
         }
 
         public async Task<(bool Exito, string Mensaje)> EliminarHorarioAsync(int id)

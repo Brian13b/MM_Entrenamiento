@@ -35,6 +35,7 @@ export const GrillaReservas = () => {
   const [selected, setSelected] = useState(new Date());
 
   const [dayClasses, setDayClasses] = useState([]);
+  const [diaCerrado, setDiaCerrado] = useState(false);
   const [misReservas, setMisReservas] = useState([]);
 
   const [isLoading, setIsLoading] = useState(true);
@@ -50,12 +51,14 @@ export const GrillaReservas = () => {
   const cargarGrillaYMisTurnos = useCallback(async () => {
     try {
       setIsLoading(true);
-      const [dataGrilla, dataMisTurnos] = await Promise.all([
+      const [dataGrilla, dataMisTurnos, dataCierre] = await Promise.all([
         reservasService.getGrillaPorFecha(fechaFormat),
-        reservasService.getMisTurnos()
+        reservasService.getMisTurnos(),
+        reservasService.getDiaCerrado(fechaFormat).catch(() => ({ cerrado: false }))
       ]);
 
       setDayClasses(dataGrilla || []);
+      setDiaCerrado(!!dataCierre?.cerrado);
       setMisReservas(dataMisTurnos?.proximasClases || []);
     } catch (error) {
       if (!esNotFound(error)) {
@@ -63,6 +66,7 @@ export const GrillaReservas = () => {
         console.error(error)
       }
       setDayClasses([]);
+      setDiaCerrado(false);
       setMisReservas([]);
     } finally {
       setIsLoading(false);
@@ -179,7 +183,9 @@ export const GrillaReservas = () => {
           </div>
         ) : dayClasses.length === 0 ? (
           <div className="rounded-3xl p-12 text-center bg-mm-surface shadow-[0_2px_12px_rgba(31,30,46,0.06)] border border-gray-100">
-            <p className="text-base font-medium text-mm-dark opacity-40">No hay turnos este día</p>
+            <p className="text-base font-medium text-mm-dark opacity-40">
+              {diaCerrado ? 'No hay turnos, día cerrado' : 'No hay turnos este día'}
+            </p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

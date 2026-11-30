@@ -8,5 +8,7 @@ namespace MMEntrenamiento.Domain.Entities
         public TimeOnly NuevaHoraInicio { get; set; }
         public TimeOnly NuevaHoraFin { get; set; }
         public bool Aplica { get; set; }
+        // Día cerrado: sin turnos en toda la fecha (las horas de inicio/fin se ignoran)
+        public bool Cerrado { get; set; }
     }
 }

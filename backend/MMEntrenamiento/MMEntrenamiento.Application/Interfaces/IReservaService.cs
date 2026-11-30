@@ -12,6 +12,7 @@ namespace MMEntrenamiento.Application.Interfaces
         Task<(bool Exito, string Mensaje)> CancelarClaseAsync(CancelarClaseDto request);
         Task<(bool Exito, string Mensaje)> DarDeBajaTurnoFijoAsync(BajaTurnoFijoDto request);
         Task<IEnumerable<TurnoDisponibleDto>> ObtenerGrillaPorFechaAsync(DateOnly fecha);
+        Task<bool> EstaDiaCerradoAsync(DateOnly fecha);
         Task<MisTurnosDashboardDto> ObtenerMisTurnosAsync(Guid usuarioId);
     }
 }

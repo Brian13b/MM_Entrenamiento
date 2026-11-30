@@ -12,6 +12,9 @@ namespace MMEntrenamiento.Application.Interfaces
         Task<(bool Exito, string Mensaje)> ActualizarHorarioAsync(int id, int nuevoCupo);
         Task<IEnumerable<TurnoDisponibleDto>> ObtenerOperativaDiariaAsync(DateOnly fecha);
         Task<(bool Exito, string Mensaje)> ConfigurarHorarioReducidoAsync(ConfigurarHorarioReducidoDto request);
+        Task<(bool Exito, string Mensaje)> CerrarDiaAsync(CerrarDiaDto request);
+        Task<(bool Exito, string Mensaje)> ReabrirDiaAsync(ReabrirDiaDto request);
+        Task<IEnumerable<DiaEspecialDto>> ObtenerDiasEspecialesAsync();
         Task<(bool Exito, string Mensaje)> EliminarHorarioAsync(int id);
     }
 }

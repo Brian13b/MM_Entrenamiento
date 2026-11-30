@@ -14,7 +14,8 @@ export const ConfiguracionPlantilla = () => {
 
   const [formMasivo, setFormMasivo] = useState({ diasSemana: [], horaInicio: '', horaFin: '', cupoMaximo: '' });
   const [formUnico, setFormUnico] = useState({ diaSemana: 1, horaInicio: '', horaFin: '', cupoMaximo: '' });
-  const [formFeriado, setFormFeriado] = useState({ fechaFeriado: '', nuevaHoraInicio: '', nuevaHoraFin: '' });
+  const [formFeriado, setFormFeriado] = useState({ fechaFeriado: '', nuevaHoraInicio: '', nuevaHoraFin: '', cerrado: false });
+  const [diasEspeciales, setDiasEspeciales] = useState([]);
 
   const [editandoId, setEditandoId] = useState(null);
   const [nuevoCupo, setNuevoCupo] = useState('');
@@ -40,9 +41,20 @@ export const ConfiguracionPlantilla = () => {
     }
   };
 
+  const cargarDiasEspeciales = async () => {
+    try {
+      const data = await horariosService.getDiasEspeciales();
+      setDiasEspeciales(data || []);
+    } catch (error) {
+      console.error(error);
+      setDiasEspeciales([]);
+    }
+  };
+
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     cargarPlantilla(true);
+    cargarDiasEspeciales();
   }, []);
 
   const handleCrearMasivo = async (e) => {
@@ -90,6 +102,30 @@ export const ConfiguracionPlantilla = () => {
     e.preventDefault();
     if (!formFeriado.fechaFeriado) return toast.error("Seleccioná una fecha.");
 
+    if (formFeriado.cerrado) {
+      const okCierre = await confirmar({
+        title: '¿Cerrar este día?',
+        message: <>Se eliminarán todos los turnos del <strong className="text-mm-dark">{parsearFechaIso(formFeriado.fechaFeriado).toLocaleDateString('es-AR')}</strong>. Las reservas existentes se cancelarán y se devolverán los créditos. Podés restaurar el día después, pero cada alumno deberá volver a anotarse.</>,
+        confirmText: 'Sí, cerrar el día'
+      });
+      if (!okCierre) return;
+      try {
+        setIsSaving(true);
+        const respuesta = await horariosService.cerrarDia({ fechaFeriado: formFeriado.fechaFeriado });
+        toast.success(respuesta?.message || "Día cerrado.", { duration: 6000 });
+        setFormFeriado({ ...formFeriado, fechaFeriado: '' });
+        cargarDiasEspeciales();
+      } catch (error) {
+        toast.error(error.response?.data?.message || "Error al cerrar el día.");
+        console.error(error);
+      } finally {
+        setIsSaving(false);
+      }
+      return;
+    }
+
+    if (!formFeriado.nuevaHoraInicio || !formFeriado.nuevaHoraFin) return toast.error("Indicá el horario reducido.");
+
     const ok = await confirmar({
       title: '¿Reemplazar la grilla de ese día?',
       message: <>Se eliminarán los turnos del <strong className="text-mm-dark">{parsearFechaIso(formFeriado.fechaFeriado).toLocaleDateString('es-AR')}</strong> y se crearán nuevos con el horario reducido ({formFeriado.nuevaHoraInicio} a {formFeriado.nuevaHoraFin}). Las reservas existentes se cancelarán y se devolverán los créditos: cada alumno deberá volver a anotarse.</>,
@@ -105,8 +141,32 @@ export const ConfiguracionPlantilla = () => {
       });
       toast.success(respuesta?.message || "Feriado configurado.", { duration: 6000 });
       setFormFeriado({ ...formFeriado, fechaFeriado: '' });
+      cargarDiasEspeciales();
     } catch (error) {
       toast.error(error.response?.data?.message || "Error al configurar el feriado.");
+      console.error(error);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleReabrirDia = async (dia) => {
+    const fechaTexto = parsearFechaIso(dia.fecha).toLocaleDateString('es-AR');
+    const ok = await confirmar({
+      title: '¿Restaurar este día?',
+      message: dia.cerrado
+        ? <>El <strong className="text-mm-dark">{fechaTexto}</strong> volverá a tener su grilla normal de turnos. Los turnos fijos se regeneran en el próximo barrido nocturno; los demás alumnos deberán anotarse.</>
+        : <>El <strong className="text-mm-dark">{fechaTexto}</strong> dejará el horario reducido y volverá a su grilla normal. Las reservas hechas en el horario reducido se cancelarán y se devolverán los créditos. Los turnos fijos se regeneran en el próximo barrido nocturno.</>,
+      confirmText: 'Sí, restaurar'
+    });
+    if (!ok) return;
+    try {
+      setIsSaving(true);
+      const respuesta = await horariosService.reabrirDia({ fechaFeriado: dia.fecha });
+      toast.success(respuesta?.message || "Día restaurado.", { duration: 6000 });
+      cargarDiasEspeciales();
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Error al restaurar el día.");
       console.error(error);
     } finally {
       setIsSaving(false);
@@ -277,7 +337,7 @@ export const ConfiguracionPlantilla = () => {
             <form onSubmit={handleConfigurarFeriado} className="flex flex-col gap-4 animate-fade-in">
               <div className="bg-orange-50/50 p-3 rounded-xl flex gap-3 border border-orange-100 mb-1">
                 <ExclamationTriangleIcon className="w-5 h-5 text-orange-600 shrink-0" />
-                <p className="text-[11px] text-orange-800 font-medium">Reemplazará los turnos regulares de la fecha elegida por este nuevo rango reducido.</p>
+                <p className="text-[11px] text-orange-800 font-medium">Reemplazará los turnos regulares de la fecha elegida por este nuevo rango reducido, o los quitará por completo si marcás el día como cerrado.</p>
               </div>
 
               <div>
@@ -285,20 +345,46 @@ export const ConfiguracionPlantilla = () => {
                 <input type="date" required className="w-full mt-1 bg-mm-light border border-gray-200 rounded-xl p-3 text-sm text-mm-dark outline-none focus:ring-2 focus:ring-mm-purple" value={formFeriado?.fechaFeriado || ''} onChange={(e) => setFormFeriado({...formFeriado, fechaFeriado: e.target.value})} />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-bold text-gray-500 uppercase tracking-wide">Inicio (Reducido)</label>
-                  <input type="time" required className="w-full mt-1 bg-mm-light border border-gray-200 rounded-xl p-3 text-sm text-mm-dark outline-none focus:ring-2 focus:ring-mm-purple" value={formFeriado?.nuevaHoraInicio || ''} onChange={(e) => setFormFeriado({...formFeriado, nuevaHoraInicio: e.target.value})} />
+              <label className="flex items-center gap-2 text-sm font-medium text-mm-dark cursor-pointer">
+                <input type="checkbox" className="w-4 h-4 accent-orange-500" checked={!!formFeriado.cerrado} onChange={(e) => setFormFeriado({...formFeriado, cerrado: e.target.checked})} />
+                Cerrado todo el día (sin turnos)
+              </label>
+
+              {!formFeriado.cerrado && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-bold text-gray-500 uppercase tracking-wide">Inicio (Reducido)</label>
+                    <input type="time" required className="w-full mt-1 bg-mm-light border border-gray-200 rounded-xl p-3 text-sm text-mm-dark outline-none focus:ring-2 focus:ring-mm-purple" value={formFeriado?.nuevaHoraInicio || ''} onChange={(e) => setFormFeriado({...formFeriado, nuevaHoraInicio: e.target.value})} />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-gray-500 uppercase tracking-wide">Fin (Reducido)</label>
+                    <input type="time" required className="w-full mt-1 bg-mm-light border border-gray-200 rounded-xl p-3 text-sm text-mm-dark outline-none focus:ring-2 focus:ring-mm-purple" value={formFeriado?.nuevaHoraFin || ''} onChange={(e) => setFormFeriado({...formFeriado, nuevaHoraFin: e.target.value})} />
+                  </div>
                 </div>
-                <div>
-                  <label className="text-xs font-bold text-gray-500 uppercase tracking-wide">Fin (Reducido)</label>
-                  <input type="time" required className="w-full mt-1 bg-mm-light border border-gray-200 rounded-xl p-3 text-sm text-mm-dark outline-none focus:ring-2 focus:ring-mm-purple" value={formFeriado?.nuevaHoraFin || ''} onChange={(e) => setFormFeriado({...formFeriado, nuevaHoraFin: e.target.value})} />
-                </div>
-              </div>
+              )}
 
               <button type="submit" disabled={isSaving} className="w-full bg-orange-500 text-white py-3 rounded-xl font-bold text-sm hover:bg-orange-600 transition-colors mt-2 disabled:opacity-70 active:scale-95">
-                {isSaving ? 'Aplicando...' : 'Aplicar Feriado'}
+                {isSaving ? 'Aplicando...' : (formFeriado.cerrado ? 'Cerrar Día' : 'Aplicar Feriado')}
               </button>
+
+              {diasEspeciales.length > 0 && (
+                <div className="border-t border-gray-100 pt-4 mt-2">
+                  <p className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">Próximos días especiales</p>
+                  <ul className="flex flex-col gap-2">
+                    {diasEspeciales.map((dia) => (
+                      <li key={dia.fecha} className="flex items-center justify-between gap-2 bg-mm-light rounded-xl px-3 py-2">
+                        <div className="text-xs text-mm-dark">
+                          <span className="font-bold">{parsearFechaIso(dia.fecha).toLocaleDateString('es-AR')}</span>
+                          <span className="text-gray-500"> · {dia.cerrado ? 'Cerrado' : `Reducido ${String(dia.horaInicio).slice(0, 5)} a ${String(dia.horaFin).slice(0, 5)}`}</span>
+                        </div>
+                        <button type="button" disabled={isSaving} onClick={() => handleReabrirDia(dia)} className="text-xs font-bold text-mm-purple hover:underline disabled:opacity-60">
+                          Restaurar
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </form>
           )}
         </section>

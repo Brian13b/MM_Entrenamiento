@@ -79,6 +79,34 @@ namespace MMEntrenamiento.Api.Controllers
             return Ok(new { message = mensaje });
         }
 
+        [HttpPost("cerrar-dia")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> CerrarDia([FromBody] CerrarDiaDto request)
+        {
+            var (exito, mensaje) = await _horarioService.CerrarDiaAsync(request);
+            if (!exito) return BadRequest(new { message = mensaje });
+
+            return Ok(new { message = mensaje });
+        }
+
+        [HttpPost("reabrir-dia")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> ReabrirDia([FromBody] ReabrirDiaDto request)
+        {
+            var (exito, mensaje) = await _horarioService.ReabrirDiaAsync(request);
+            if (!exito) return BadRequest(new { message = mensaje });
+
+            return Ok(new { message = mensaje });
+        }
+
+        [HttpGet("dias-especiales")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> ObtenerDiasEspeciales()
+        {
+            var dias = await _horarioService.ObtenerDiasEspecialesAsync();
+            return Ok(dias);
+        }
+
         [HttpDelete("{id}")]
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> EliminarHorario(int id)

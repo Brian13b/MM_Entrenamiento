@@ -21,6 +21,10 @@ export const reservasService = {
     const response = await api.get(`/reservas/grilla/${fecha}`);
     return response.data;
   },
+  getDiaCerrado: async (fecha) => {
+    const response = await api.get(`/reservas/dia-cerrado/${fecha}`);
+    return response.data;
+  },
   getTurnosDeUsuario: async (usuarioId) => {
     const response = await api.get(`/reservas/usuario/${usuarioId}`);
     return response.data;

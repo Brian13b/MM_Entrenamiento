@@ -38,5 +38,14 @@ namespace MMEntrenamiento.Tests.Services
             DisponibilidadHorarios.EstaDisponible(Franja(8, 9), reducido).Should().BeFalse();
             DisponibilidadHorarios.EstaDisponible(Franja(18, 19), reducido).Should().BeFalse();
         }
+
+        [Fact]
+        public void DiaCerrado_NingunaFranjaEstaDisponible()
+        {
+            var cerrado = new HorarioReducido { Aplica = true, Cerrado = true };
+
+            DisponibilidadHorarios.EstaDisponible(Franja(0, 23), cerrado).Should().BeFalse();
+            DisponibilidadHorarios.EstaDisponible(Franja(9, 10), cerrado).Should().BeFalse();
+        }
     }
 }

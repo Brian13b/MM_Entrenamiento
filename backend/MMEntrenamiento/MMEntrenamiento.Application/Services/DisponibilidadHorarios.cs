@@ -10,6 +10,6 @@ namespace MMEntrenamiento.Application.Services
 
         public static bool EstaDisponible(Horario horario, HorarioReducido? reducido)
             => reducido == null
-               || (horario.HoraInicio >= reducido.NuevaHoraInicio && horario.HoraFin <= reducido.NuevaHoraFin);
+               || (!reducido.Cerrado && horario.HoraInicio >= reducido.NuevaHoraInicio && horario.HoraFin <= reducido.NuevaHoraFin);
     }
 }

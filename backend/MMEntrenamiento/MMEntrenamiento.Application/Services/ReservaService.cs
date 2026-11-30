@@ -48,6 +48,9 @@ namespace MMEntrenamiento.Application.Services
             if (horario == null) return (false, "El horario seleccionado no existe.");
 
             var reducidoDelDia = await DisponibilidadHorarios.ObtenerReducidoAsync(_unitOfWork, request.Fecha);
+            if (reducidoDelDia?.Cerrado == true)
+                return (false, $"El gimnasio permanece cerrado el {request.Fecha:dd/MM/yyyy}.");
+
             if (!DisponibilidadHorarios.EstaDisponible(horario, reducidoDelDia))
                 return (false, $"Ese horario no está disponible el {request.Fecha:dd/MM/yyyy} por horario reducido o feriado.");
 
@@ -550,11 +553,19 @@ namespace MMEntrenamiento.Application.Services
             return (true, $"Turno fijo dado de baja exitosamente. Se cancelaron {reservasCanceladas} clases futuras y se devolvieron los créditos.");
         }
 
+        public async Task<bool> EstaDiaCerradoAsync(DateOnly fecha)
+        {
+            var reducido = await DisponibilidadHorarios.ObtenerReducidoAsync(_unitOfWork, fecha);
+            return reducido?.Cerrado == true;
+        }
+
         public async Task<IEnumerable<TurnoDisponibleDto>> ObtenerGrillaPorFechaAsync(DateOnly fecha)
         {
             var diaSemana = fecha.DayOfWeek;
 
             var reducido = await DisponibilidadHorarios.ObtenerReducidoAsync(_unitOfWork, fecha);
+            if (reducido?.Cerrado == true) return new List<TurnoDisponibleDto>();
+
             var horariosBase = (await _unitOfWork.Horarios.FindAsync(h => h.DiaSemana == diaSemana)).ToList();
 
             IEnumerable<Horario> horariosDelDia;

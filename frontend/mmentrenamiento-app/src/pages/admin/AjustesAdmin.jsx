@@ -109,8 +109,13 @@ export const AjustesAdmin = () => {
       };
 
       if (membresiaEditando) {
-        await administracionService.actualizarMembresia(membresiaEditando, payload);
-        toast.success('Membresía actualizada con éxito.');
+        const resultado = await administracionService.actualizarMembresia(membresiaEditando, payload);
+        const mensaje = resultado?.message || 'Membresía actualizada con éxito.';
+        if (mensaje.includes('No se pudieron ajustar')) {
+          toast(mensaje, { icon: '⚠️', duration: 15000 });
+        } else {
+          toast.success(mensaje, { duration: 6000 });
+        }
       } else {
         await administracionService.crearMembresia(payload);
         toast.success('Membresía creada con éxito.');

@@ -21,6 +21,18 @@ export const horariosService = {
     const response = await api.post('/horarios/reducido', datos);
     return response.data;
   },
+  cerrarDia: async (datos) => {
+    const response = await api.post('/horarios/cerrar-dia', datos);
+    return response.data;
+  },
+  reabrirDia: async (datos) => {
+    const response = await api.post('/horarios/reabrir-dia', datos);
+    return response.data;
+  },
+  getDiasEspeciales: async () => {
+    const response = await api.get('/horarios/dias-especiales');
+    return response.data;
+  },
   getTurnosDelDia: async (fecha) => {
     const response = await api.get(`/horarios/fecha/${fecha}`);
     return response.data;

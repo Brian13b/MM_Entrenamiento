@@ -223,6 +223,9 @@ namespace MMEntrenamiento.Infrastructure.Migrations
                     b.Property<bool>("Aplica")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("Cerrado")
+                        .HasColumnType("boolean");
+
                     b.Property<DateOnly>("FechaFeriado")
                         .HasColumnType("date");
 
