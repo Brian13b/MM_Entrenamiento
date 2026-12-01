@@ -14,8 +14,13 @@ export const ConfiguracionPlantilla = () => {
 
   const [formMasivo, setFormMasivo] = useState({ diasSemana: [], horaInicio: '', horaFin: '', cupoMaximo: '' });
   const [formUnico, setFormUnico] = useState({ diaSemana: 1, horaInicio: '', horaFin: '', cupoMaximo: '' });
-  const [formFeriado, setFormFeriado] = useState({ fechaFeriado: '', nuevaHoraInicio: '', nuevaHoraFin: '', cerrado: false });
+  const [formFeriado, setFormFeriado] = useState({ fechaFeriado: '', nuevaHoraInicio: '', nuevaHoraFin: '', cupoMaximo: '', cerrado: false });
   const [diasEspeciales, setDiasEspeciales] = useState([]);
+  // Panel de edición de un feriado ya configurado (no borra reservas)
+  const [panelDia, setPanelDia] = useState(null);
+  const [panelForm, setPanelForm] = useState({ horaInicio: '', horaFin: '', cupoGeneral: '' });
+  const [panelTurnos, setPanelTurnos] = useState([]);
+  const [cuposTurno, setCuposTurno] = useState({});
 
   const [editandoId, setEditandoId] = useState(null);
   const [nuevoCupo, setNuevoCupo] = useState('');
@@ -137,7 +142,8 @@ export const ConfiguracionPlantilla = () => {
       const respuesta = await horariosService.configurarHorarioReducido({
         fechaFeriado: formFeriado.fechaFeriado,
         nuevaHoraInicio: formFeriado.nuevaHoraInicio,
-        nuevaHoraFin: formFeriado.nuevaHoraFin
+        nuevaHoraFin: formFeriado.nuevaHoraFin,
+        cupoMaximo: formFeriado.cupoMaximo ? Number(formFeriado.cupoMaximo) : null
       });
       toast.success(respuesta?.message || "Feriado configurado.", { duration: 6000 });
       setFormFeriado({ ...formFeriado, fechaFeriado: '' });
@@ -171,6 +177,77 @@ export const ConfiguracionPlantilla = () => {
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const cargarTurnosPanel = async (fecha) => {
+    try {
+      const turnos = await horariosService.getTurnosDelDia(fecha);
+      setPanelTurnos(turnos || []);
+      setCuposTurno(Object.fromEntries((turnos || []).map(t => [t.horarioId, String(t.cupoMaximo)])));
+    } catch (error) {
+      console.error(error);
+      setPanelTurnos([]);
+    }
+  };
+
+  const abrirPanelDia = async (dia) => {
+    if (panelDia === dia.fecha) return setPanelDia(null);
+    setPanelDia(dia.fecha);
+    setPanelForm({
+      horaInicio: String(dia.horaInicio).slice(0, 5),
+      horaFin: String(dia.horaFin).slice(0, 5),
+      cupoGeneral: dia.cupoMaximo ? String(dia.cupoMaximo) : ''
+    });
+    await cargarTurnosPanel(dia.fecha);
+  };
+
+  const ejecutarCambioFeriado = async (accion, mensajeError) => {
+    try {
+      setIsSaving(true);
+      const respuesta = await accion();
+      toast.success(respuesta?.message || "Cambios guardados.", { duration: 6000 });
+      await cargarDiasEspeciales();
+      return true;
+    } catch (error) {
+      toast.error(error.response?.data?.message || mensajeError);
+      console.error(error);
+      return false;
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleAjustarHorario = async (dia) => {
+    if (!panelForm.horaInicio || !panelForm.horaFin) return toast.error("Indicá el horario.");
+    const ok = await ejecutarCambioFeriado(
+      () => horariosService.ajustarHorarioFeriado({
+        fechaFeriado: dia.fecha,
+        nuevaHoraInicio: panelForm.horaInicio,
+        nuevaHoraFin: panelForm.horaFin
+      }),
+      "Error al ajustar el horario."
+    );
+    if (ok) await cargarTurnosPanel(dia.fecha);
+  };
+
+  const handleCupoGeneral = async (dia) => {
+    const cupo = Number(panelForm.cupoGeneral);
+    if (!cupo || cupo < 1) return toast.error("Indicá un cupo mayor a 0.");
+    const ok = await ejecutarCambioFeriado(
+      () => horariosService.actualizarCupoFeriado({ fechaFeriado: dia.fecha, cupoMaximo: cupo }),
+      "Error al cambiar el cupo."
+    );
+    if (ok) await cargarTurnosPanel(dia.fecha);
+  };
+
+  const handleCupoTurno = async (dia, horarioId) => {
+    const cupo = Number(cuposTurno[horarioId]);
+    if (!cupo || cupo < 1) return toast.error("Indicá un cupo mayor a 0.");
+    const ok = await ejecutarCambioFeriado(
+      () => horariosService.actualizarCupoFeriado({ fechaFeriado: dia.fecha, horarioId, cupoMaximo: cupo }),
+      "Error al cambiar el cupo del turno."
+    );
+    if (ok) await cargarTurnosPanel(dia.fecha);
   };
 
   const handleEliminarHorario = async (id) => {
@@ -363,6 +440,13 @@ export const ConfiguracionPlantilla = () => {
                 </div>
               )}
 
+              {!formFeriado.cerrado && (
+                <div>
+                  <label className="text-xs font-bold text-gray-500 uppercase tracking-wide">Cupo por turno (opcional)</label>
+                  <input type="number" min="1" placeholder="Si lo dejás vacío usa el cupo habitual del horario" className="w-full mt-1 bg-mm-light border border-gray-200 rounded-xl p-3 text-sm text-mm-dark outline-none focus:ring-2 focus:ring-mm-purple" value={formFeriado?.cupoMaximo || ''} onChange={(e) => setFormFeriado({...formFeriado, cupoMaximo: e.target.value})} />
+                </div>
+              )}
+
               <button type="submit" disabled={isSaving} className="w-full bg-orange-500 text-white py-3 rounded-xl font-bold text-sm hover:bg-orange-600 transition-colors mt-2 disabled:opacity-70 active:scale-95">
                 {isSaving ? 'Aplicando...' : (formFeriado.cerrado ? 'Cerrar Día' : 'Aplicar Feriado')}
               </button>
@@ -372,14 +456,70 @@ export const ConfiguracionPlantilla = () => {
                   <p className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">Próximos días especiales</p>
                   <ul className="flex flex-col gap-2">
                     {diasEspeciales.map((dia) => (
-                      <li key={dia.fecha} className="flex items-center justify-between gap-2 bg-mm-light rounded-xl px-3 py-2">
-                        <div className="text-xs text-mm-dark">
-                          <span className="font-bold">{parsearFechaIso(dia.fecha).toLocaleDateString('es-AR')}</span>
-                          <span className="text-gray-500"> · {dia.cerrado ? 'Cerrado' : `Reducido ${String(dia.horaInicio).slice(0, 5)} a ${String(dia.horaFin).slice(0, 5)}`}</span>
+                      <li key={dia.fecha} className="flex flex-col gap-3 bg-mm-light rounded-xl px-3 py-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="text-xs text-mm-dark">
+                            <span className="font-bold">{parsearFechaIso(dia.fecha).toLocaleDateString('es-AR')}</span>
+                            <span className="text-gray-500"> · {dia.cerrado ? 'Cerrado' : `Reducido ${String(dia.horaInicio).slice(0, 5)} a ${String(dia.horaFin).slice(0, 5)}${dia.cupoMaximo ? ` · cupo ${dia.cupoMaximo}` : ''}`}</span>
+                          </div>
+                          <div className="flex items-center gap-3 shrink-0">
+                            {!dia.cerrado && (
+                              <button type="button" disabled={isSaving} onClick={() => abrirPanelDia(dia)} className="text-xs font-bold text-orange-600 hover:underline disabled:opacity-60">
+                                {panelDia === dia.fecha ? 'Cerrar' : 'Editar'}
+                              </button>
+                            )}
+                            <button type="button" disabled={isSaving} onClick={() => handleReabrirDia(dia)} className="text-xs font-bold text-mm-purple hover:underline disabled:opacity-60">
+                              Restaurar
+                            </button>
+                          </div>
                         </div>
-                        <button type="button" disabled={isSaving} onClick={() => handleReabrirDia(dia)} className="text-xs font-bold text-mm-purple hover:underline disabled:opacity-60">
-                          Restaurar
-                        </button>
+
+                        {!dia.cerrado && panelDia === dia.fecha && (
+                          <div className="flex flex-col gap-3 border-t border-gray-200 pt-3">
+                            <p className="text-[11px] text-gray-500">Los cambios valen solo para esta fecha. Las reservas existentes no se cancelan.</p>
+
+                            <div className="flex items-end gap-2">
+                              <div className="flex-1">
+                                <label className="text-[10px] font-bold text-gray-500 uppercase">Inicio</label>
+                                <input type="time" className="w-full mt-1 bg-white border border-gray-200 rounded-lg p-2 text-xs" value={panelForm.horaInicio} onChange={(e) => setPanelForm({...panelForm, horaInicio: e.target.value})} />
+                              </div>
+                              <div className="flex-1">
+                                <label className="text-[10px] font-bold text-gray-500 uppercase">Fin</label>
+                                <input type="time" className="w-full mt-1 bg-white border border-gray-200 rounded-lg p-2 text-xs" value={panelForm.horaFin} onChange={(e) => setPanelForm({...panelForm, horaFin: e.target.value})} />
+                              </div>
+                              <button type="button" disabled={isSaving} onClick={() => handleAjustarHorario(dia)} className="bg-orange-500 text-white text-xs font-bold px-3 py-2 rounded-lg hover:bg-orange-600 disabled:opacity-60">
+                                Guardar horario
+                              </button>
+                            </div>
+
+                            <div className="flex items-end gap-2">
+                              <div className="flex-1">
+                                <label className="text-[10px] font-bold text-gray-500 uppercase">Cupo de todos los turnos</label>
+                                <input type="number" min="1" className="w-full mt-1 bg-white border border-gray-200 rounded-lg p-2 text-xs" value={panelForm.cupoGeneral} onChange={(e) => setPanelForm({...panelForm, cupoGeneral: e.target.value})} />
+                              </div>
+                              <button type="button" disabled={isSaving} onClick={() => handleCupoGeneral(dia)} className="bg-orange-500 text-white text-xs font-bold px-3 py-2 rounded-lg hover:bg-orange-600 disabled:opacity-60">
+                                Guardar cupo
+                              </button>
+                            </div>
+
+                            {panelTurnos.length > 0 && (
+                              <ul className="flex flex-col gap-2">
+                                {panelTurnos.map((t) => (
+                                  <li key={t.horarioId} className="flex items-center justify-between gap-2 text-xs text-mm-dark">
+                                    <span className="font-bold">{String(t.horaInicio).slice(0, 5)}</span>
+                                    <span className="text-gray-500">{t.ocupacionActual} anotados</span>
+                                    <div className="flex items-center gap-2">
+                                      <input type="number" min="1" className="w-16 bg-white border border-gray-200 rounded-lg p-1.5 text-xs" value={cuposTurno[t.horarioId] ?? ''} onChange={(e) => setCuposTurno({...cuposTurno, [t.horarioId]: e.target.value})} />
+                                      <button type="button" disabled={isSaving} onClick={() => handleCupoTurno(dia, t.horarioId)} className="text-xs font-bold text-mm-purple hover:underline disabled:opacity-60">
+                                        Guardar
+                                      </button>
+                                    </div>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        )}
                       </li>
                     ))}
                   </ul>

@@ -21,6 +21,14 @@ export const horariosService = {
     const response = await api.post('/horarios/reducido', datos);
     return response.data;
   },
+  ajustarHorarioFeriado: async (datos) => {
+    const response = await api.put('/horarios/feriado/horario', datos);
+    return response.data;
+  },
+  actualizarCupoFeriado: async (datos) => {
+    const response = await api.put('/horarios/feriado/cupo', datos);
+    return response.data;
+  },
   cerrarDia: async (datos) => {
     const response = await api.post('/horarios/cerrar-dia', datos);
     return response.data;

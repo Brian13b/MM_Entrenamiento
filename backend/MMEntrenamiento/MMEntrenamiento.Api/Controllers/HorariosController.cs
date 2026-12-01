@@ -79,6 +79,26 @@ namespace MMEntrenamiento.Api.Controllers
             return Ok(new { message = mensaje });
         }
 
+        [HttpPut("feriado/horario")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> AjustarHorarioFeriado([FromBody] AjustarHorarioFeriadoDto request)
+        {
+            var (exito, mensaje) = await _horarioService.AjustarHorarioFeriadoAsync(request);
+            if (!exito) return BadRequest(new { message = mensaje });
+
+            return Ok(new { message = mensaje });
+        }
+
+        [HttpPut("feriado/cupo")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> ActualizarCupoFeriado([FromBody] ActualizarCupoFeriadoDto request)
+        {
+            var (exito, mensaje) = await _horarioService.ActualizarCupoFeriadoAsync(request);
+            if (!exito) return BadRequest(new { message = mensaje });
+
+            return Ok(new { message = mensaje });
+        }
+
         [HttpPost("cerrar-dia")]
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> CerrarDia([FromBody] CerrarDiaDto request)

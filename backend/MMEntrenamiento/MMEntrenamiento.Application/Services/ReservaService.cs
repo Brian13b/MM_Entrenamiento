@@ -54,6 +54,10 @@ namespace MMEntrenamiento.Application.Services
             if (!DisponibilidadHorarios.EstaDisponible(horario, reducidoDelDia))
                 return (false, $"Ese horario no está disponible el {request.Fecha:dd/MM/yyyy} por horario reducido o feriado.");
 
+            // Un horario con cupo 0 es solo un "molde" para feriados: en un día normal no se puede reservar.
+            if (reducidoDelDia == null && horario.CupoMaximo <= 0)
+                return (false, "Ese horario no está disponible.");
+
             if (await TieneReservaVigenteEnFechaAsync(request.UsuarioId, request.Fecha))
                 return (false, MensajeYaTieneTurnoEnElDia);
 
@@ -77,7 +81,10 @@ namespace MMEntrenamiento.Application.Services
                 await _unitOfWork.Turnos.AddAsync(turno);
             }
 
-            int cupoReal = horario.CupoMaximo > 0 ? horario.CupoMaximo : 8;
+            int cupoEstandar = reducidoDelDia != null
+                ? DisponibilidadHorarios.CupoEstandar(await _unitOfWork.Horarios.FindAsync(h => h.DiaSemana == horario.DiaSemana))
+                : 0;
+            int cupoReal = DisponibilidadHorarios.CupoEfectivo(horario, reducidoDelDia, turno, cupoEstandar);
 
             if (turno.OcupacionActual >= cupoReal) return (false, "El turno ya está lleno.");
 
@@ -569,7 +576,7 @@ namespace MMEntrenamiento.Application.Services
             var horariosBase = (await _unitOfWork.Horarios.FindAsync(h => h.DiaSemana == diaSemana)).ToList();
 
             IEnumerable<Horario> horariosDelDia;
-            int cupoEstandar = horariosBase.Any(h => h.CupoMaximo > 0) ? horariosBase.Max(h => h.CupoMaximo) : 15;
+            int cupoEstandar = DisponibilidadHorarios.CupoEstandar(horariosBase);
 
             if (reducido != null)
             {
@@ -612,7 +619,7 @@ namespace MMEntrenamiento.Application.Services
                     DiaSemana = (int)horario.DiaSemana,
                     HoraInicio = horario.HoraInicio,
                     HoraFin = horario.HoraFin,
-                    CupoMaximo = (reducido != null && horario.CupoMaximo == 0) ? cupoEstandar : horario.CupoMaximo,
+                    CupoMaximo = DisponibilidadHorarios.CupoEfectivo(horario, reducido, turno, cupoEstandar),
                     OcupacionActual = turno?.OcupacionActual ?? 0,
                     AsistenciaTomada = asistenciaTomada,
                     Inscriptos = inscriptos

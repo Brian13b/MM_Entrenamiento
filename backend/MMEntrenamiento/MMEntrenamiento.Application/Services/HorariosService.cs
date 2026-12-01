@@ -155,7 +155,7 @@ namespace MMEntrenamiento.Application.Services
             var horariosBase = (await _unitOfWork.Horarios.FindAsync(h => h.DiaSemana == diaSemana)).ToList();
 
             IEnumerable<Horario> horariosDelDia;
-            int cupoEstandar = horariosBase.Any(h => h.CupoMaximo > 0) ? horariosBase.Max(h => h.CupoMaximo) : 15;
+            int cupoEstandar = DisponibilidadHorarios.CupoEstandar(horariosBase);
 
             if (reducido != null)
             {
@@ -195,7 +195,7 @@ namespace MMEntrenamiento.Application.Services
                     HorarioId = horario.Id,
                     HoraInicio = horario.HoraInicio,
                     HoraFin = horario.HoraFin,
-                    CupoMaximo = (reducido != null && horario.CupoMaximo == 0) ? cupoEstandar : horario.CupoMaximo,
+                    CupoMaximo = DisponibilidadHorarios.CupoEfectivo(horario, reducido, turno, cupoEstandar),
                     OcupacionActual = reservasValidas.Count,
                     AsistenciaTomada = asistenciaTomada,
                     Inscriptos = reservasValidas.Select(r => new AlumnoInscriptoDto
@@ -218,6 +218,9 @@ namespace MMEntrenamiento.Application.Services
             if (request.FechaFeriado < DateOnly.FromDateTime(DateTime.UtcNow))
                 return (false, "No se puede configurar un horario reducido en una fecha pasada.");
 
+            if (request.CupoMaximo is <= 0)
+                return (false, "El cupo del feriado debe ser mayor a 0.");
+
             var turnosExistentes = (await _unitOfWork.Turnos.FindAsync(
                 t => t.Fecha == request.FechaFeriado, t => t.Reservas)).ToList();
 
@@ -234,6 +237,7 @@ namespace MMEntrenamiento.Application.Services
             horarioReducido.NuevaHoraFin = request.NuevaHoraFin;
             horarioReducido.Aplica = true;
             horarioReducido.Cerrado = false;
+            horarioReducido.CupoMaximo = request.CupoMaximo;
 
             int reservasCanceladas = await CancelarReservasYBorrarTurnosAsync(turnosExistentes);
             await _unitOfWork.CompleteAsync();
@@ -301,6 +305,158 @@ namespace MMEntrenamiento.Application.Services
                 _unitOfWork.Turnos.Delete(turno);
             }
             return reservasCanceladas;
+        }
+
+        // Cambia solo el rango horario de un feriado ya configurado, SIN tocar los turnos ni reservas que
+        // siguen dentro del rango. Si un turno con reservas quedaría afuera, rechaza y lo informa.
+        public async Task<(bool Exito, string Mensaje)> AjustarHorarioFeriadoAsync(AjustarHorarioFeriadoDto request)
+        {
+            if (request.NuevaHoraFin <= request.NuevaHoraInicio)
+                return (false, "La hora de finalización debe ser posterior a la de inicio.");
+
+            if (request.FechaFeriado < DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-3)))
+                return (false, "No se puede modificar un feriado en una fecha pasada.");
+
+            var registro = await _unitOfWork.HorariosReducidos.FirstOrDefaultAsync(
+                r => r.FechaFeriado == request.FechaFeriado && r.Aplica);
+            if (registro == null || registro.Cerrado)
+                return (false, "Ese día no tiene un horario reducido configurado. Configuralo primero.");
+
+            var turnosExistentes = (await _unitOfWork.Turnos.FindAsync(
+                t => t.Fecha == request.FechaFeriado, t => t.Reservas, t => t.Horario)).ToList();
+
+            if (turnosExistentes.Any(t => t.Reservas.Any(r => r.Estado == EstadoReserva.Asistio || r.Estado == EstadoReserva.Ausente)))
+                return (false, "Ese día ya tiene asistencia registrada, no se puede modificar su horario.");
+
+            // Franjas de 1 hora que quedan dentro del nuevo rango
+            var franjas = new List<(TimeOnly Inicio, TimeOnly Fin)>();
+            for (var hora = request.NuevaHoraInicio; hora < request.NuevaHoraFin; )
+            {
+                var fin = hora.AddHours(1);
+                if (fin > request.NuevaHoraFin || fin <= hora) break;
+                franjas.Add((hora, fin));
+                hora = fin;
+            }
+            if (franjas.Count == 0)
+                return (false, "El rango debe incluir al menos un turno de 1 hora.");
+
+            var inicios = franjas.Select(f => f.Inicio).ToHashSet();
+            var turnosAfuera = turnosExistentes.Where(t => !inicios.Contains(t.Horario.HoraInicio)).ToList();
+
+            var conReservas = turnosAfuera
+                .Where(t => t.Reservas.Any(r => r.Estado == EstadoReserva.Activa))
+                .OrderBy(t => t.Horario.HoraInicio)
+                .ToList();
+            if (conReservas.Count > 0)
+            {
+                var detalle = string.Join(", ", conReservas.Select(t =>
+                    $"{t.Horario.HoraInicio:HH\\:mm} ({t.Reservas.Count(r => r.Estado == EstadoReserva.Activa)} anotados)"));
+                return (false, $"No se puede achicar el horario: hay alumnos anotados en turnos que quedarían afuera: {detalle}.");
+            }
+
+            // Turnos fuera del rango sin reservas activas: se eliminan (y sus reservas ya canceladas)
+            foreach (var turno in turnosAfuera)
+                _unitOfWork.Turnos.Delete(turno);
+
+            var horariosDelDia = (await _unitOfWork.Horarios.FindAsync(h => h.DiaSemana == request.FechaFeriado.DayOfWeek)).ToList();
+            int turnosCreados = 0;
+
+            foreach (var (inicio, fin) in franjas)
+            {
+                if (turnosExistentes.Any(t => t.Horario.HoraInicio == inicio)) continue;
+
+                // Si la hora no existe en la grilla normal se crea un molde con cupo 0:
+                // no aparece en días comunes, solo se usa en feriados.
+                var molde = horariosDelDia.FirstOrDefault(h => h.HoraInicio == inicio);
+                if (molde == null)
+                {
+                    molde = new Horario
+                    {
+                        DiaSemana = request.FechaFeriado.DayOfWeek,
+                        HoraInicio = inicio,
+                        HoraFin = fin,
+                        CupoMaximo = 0
+                    };
+                    await _unitOfWork.Horarios.AddAsync(molde);
+                    await _unitOfWork.CompleteAsync();
+                    horariosDelDia.Add(molde);
+                }
+
+                // Puede existir un turno creado al reservar en ese horario antes de ampliar el rango
+                var yaExiste = await _unitOfWork.Turnos.AnyAsync(t => t.HorarioId == molde.Id && t.Fecha == request.FechaFeriado);
+                if (yaExiste) continue;
+
+                await _unitOfWork.Turnos.AddAsync(new Turno
+                {
+                    HorarioId = molde.Id,
+                    Fecha = request.FechaFeriado,
+                    OcupacionActual = 0,
+                    EsFeriado = true
+                });
+                turnosCreados++;
+            }
+
+            registro.NuevaHoraInicio = request.NuevaHoraInicio;
+            registro.NuevaHoraFin = request.NuevaHoraFin;
+            await _unitOfWork.CompleteAsync();
+
+            return (true, $"Horario del feriado actualizado. Se agregaron {turnosCreados} turnos y se quitaron {turnosAfuera.Count}. Las reservas existentes se mantienen.");
+        }
+
+        // Cambia el cupo SOLO de esta fecha: de un turno puntual (HorarioId) o de todo el feriado (HorarioId null).
+        // Nunca toca Horario.CupoMaximo, que es el de la plantilla semanal.
+        public async Task<(bool Exito, string Mensaje)> ActualizarCupoFeriadoAsync(ActualizarCupoFeriadoDto request)
+        {
+            if (request.CupoMaximo <= 0)
+                return (false, "El cupo debe ser mayor a 0.");
+
+            if (request.FechaFeriado < DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-3)))
+                return (false, "No se puede modificar el cupo de una fecha pasada.");
+
+            var registro = await _unitOfWork.HorariosReducidos.FirstOrDefaultAsync(
+                r => r.FechaFeriado == request.FechaFeriado && r.Aplica);
+            if (registro == null || registro.Cerrado)
+                return (false, "Ese día no tiene un horario reducido configurado.");
+
+            var turnos = (await _unitOfWork.Turnos.FindAsync(
+                t => t.Fecha == request.FechaFeriado, t => t.Reservas, t => t.Horario)).ToList();
+
+            if (request.HorarioId == null)
+            {
+                // Cupo general: solo importan los turnos que no tienen cupo propio
+                var excedidos = turnos
+                    .Where(t => t.CupoMaximo == null && t.OcupacionActual > request.CupoMaximo)
+                    .OrderBy(t => t.Horario.HoraInicio)
+                    .ToList();
+                if (excedidos.Count > 0)
+                {
+                    var detalle = string.Join(", ", excedidos.Select(t => $"{t.Horario.HoraInicio:HH\\:mm} ({t.OcupacionActual} anotados)"));
+                    return (false, $"No se puede bajar el cupo a {request.CupoMaximo}: hay turnos con más alumnos anotados: {detalle}.");
+                }
+
+                registro.CupoMaximo = request.CupoMaximo;
+                await _unitOfWork.CompleteAsync();
+                return (true, $"Cupo del feriado actualizado a {request.CupoMaximo}.");
+            }
+
+            var horario = await _unitOfWork.Horarios.GetByIdAsync(request.HorarioId.Value);
+            if (horario == null || horario.DiaSemana != request.FechaFeriado.DayOfWeek
+                || !DisponibilidadHorarios.EstaDisponible(horario, registro))
+                return (false, "Ese turno no forma parte del feriado.");
+
+            var turno = turnos.FirstOrDefault(t => t.HorarioId == horario.Id);
+            if (turno != null && turno.OcupacionActual > request.CupoMaximo)
+                return (false, $"No se puede bajar el cupo a {request.CupoMaximo}: ya hay {turno.OcupacionActual} alumnos anotados.");
+
+            if (turno == null)
+            {
+                turno = new Turno { HorarioId = horario.Id, Fecha = request.FechaFeriado, OcupacionActual = 0, EsFeriado = true };
+                await _unitOfWork.Turnos.AddAsync(turno);
+            }
+
+            turno.CupoMaximo = request.CupoMaximo;
+            await _unitOfWork.CompleteAsync();
+            return (true, $"Cupo del turno de las {horario.HoraInicio:HH\\:mm} actualizado a {request.CupoMaximo} (solo para esta fecha).");
         }
 
         public async Task<(bool Exito, string Mensaje)> CerrarDiaAsync(CerrarDiaDto request)
@@ -373,7 +529,8 @@ namespace MMEntrenamiento.Application.Services
                     Fecha = r.FechaFeriado,
                     Cerrado = r.Cerrado,
                     HoraInicio = r.Cerrado ? null : r.NuevaHoraInicio,
-                    HoraFin = r.Cerrado ? null : r.NuevaHoraFin
+                    HoraFin = r.Cerrado ? null : r.NuevaHoraFin,
+                    CupoMaximo = r.Cerrado ? null : r.CupoMaximo
                 })
                 .ToList();
         }

@@ -226,6 +226,9 @@ namespace MMEntrenamiento.Infrastructure.Migrations
                     b.Property<bool>("Cerrado")
                         .HasColumnType("boolean");
 
+                    b.Property<int?>("CupoMaximo")
+                        .HasColumnType("integer");
+
                     b.Property<DateOnly>("FechaFeriado")
                         .HasColumnType("date");
 
@@ -447,6 +450,9 @@ namespace MMEntrenamiento.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("CupoMaximo")
+                        .HasColumnType("integer");
 
                     b.Property<bool>("EsFeriado")
                         .HasColumnType("boolean");
