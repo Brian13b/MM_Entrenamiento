@@ -88,17 +88,23 @@ namespace MMEntrenamiento.Application.Services
             }
 
             var hoyArgentina = DateTime.UtcNow.AddHours(-3);
-            bool periodoDeGracia = hoyArgentina.Day <= 10;
-            bool esDeudor = false;
+            (int Mes, int Anio)? deuda = null;
 
-            if (usuario.MembresiaActual != null && !periodoDeGracia)
+            if (usuario.MembresiaActual != null)
             {
+                var mesAnteriorFecha = hoyArgentina.AddMonths(-1);
+
                 bool pagoEsteMes = await _unitOfWork.Pagos.AnyAsync(p =>
                     p.UsuarioId == usuarioId &&
                     p.MesAbonado == hoyArgentina.Month &&
                     p.AnioAbonado == hoyArgentina.Year);
 
-                esDeudor = !pagoEsteMes;
+                bool pagoMesAnterior = await _unitOfWork.Pagos.AnyAsync(p =>
+                    p.UsuarioId == usuarioId &&
+                    p.MesAbonado == mesAnteriorFecha.Month &&
+                    p.AnioAbonado == mesAnteriorFecha.Year);
+
+                deuda = DeudaHelper.MesMasViejoAdeudado(hoyArgentina, usuario.FechaAlta, pagoEsteMes, pagoMesAnterior);
             }
 
             var historialDto = todasLasReservasRecientes.Select(r => new HistorialClaseDto
@@ -127,7 +133,9 @@ namespace MMEntrenamiento.Application.Services
                     Objetivos = usuario.FichaTecnica?.Objetivos,
                     Lesiones = usuario.FichaTecnica?.Lesiones
                 },
-                Deudor = esDeudor,
+                Deudor = deuda != null,
+                MesDeuda = deuda?.Mes,
+                AnioDeuda = deuda?.Anio,
                 Historial30Dias = historialDto
             };
         }

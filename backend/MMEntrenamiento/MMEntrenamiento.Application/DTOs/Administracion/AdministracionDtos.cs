@@ -13,6 +13,8 @@
         public string Rol { get; set; } = "Alumno";
         public int? MembresiaId { get; set; }
         public bool Deudor { get; set; }
+        public int? MesDeuda { get; set; }
+        public int? AnioDeuda { get; set; }
     }
 
     public class CambiarRolDto

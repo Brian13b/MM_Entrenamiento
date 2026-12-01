@@ -64,6 +64,16 @@ export const diasHasta = (fechaIso) => {
   return Math.round((destino - hoy) / 86400000);
 };
 
+// mes (1-12) -> "noviembre"
+export const nombreMes = (mes) => fmtMesLargo.format(new Date(2024, mes - 1, 1));
+
+// Texto del mes más viejo que debe un alumno: "noviembre". Con año si no es el actual.
+export const etiquetaMesDeuda = (mes, anio) => {
+  if (!mes) return '';
+  const nombre = nombreMes(mes);
+  return anio && anio !== new Date().getFullYear() ? `${nombre} ${anio}` : nombre;
+};
+
 // Argentina no usa horario de verano: UTC-3 fijo, igual que la validación del backend.
 const OFFSET_ARGENTINA_MS = -3 * 60 * 60 * 1000;
 

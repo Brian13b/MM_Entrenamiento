@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ChevronRightIcon, ChevronLeftIcon, PencilSquareIcon, NoSymbolIcon, CheckCircleIcon, ChatBubbleLeftRightIcon } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
 import { urlAvatar } from '../../utils/avatar';
+import { etiquetaMesDeuda } from '../../utils/fechas';
 
 export const UsuariosLista = ({ usuarios, isLoading, onBloquear, basePath = '/admin/usuarios' }) => {
   const navigate = useNavigate();
@@ -83,7 +84,7 @@ export const UsuariosLista = ({ usuarios, isLoading, onBloquear, basePath = '/ad
                 )}
                 {usuario.deudor && (
                   <span className="hidden sm:inline-block text-[10px] font-bold bg-amber-50 text-amber-600 px-2 py-0.5 rounded-full uppercase tracking-wider border border-amber-100">
-                    Deudor
+                    Deudor{usuario.mesDeuda ? ` · ${etiquetaMesDeuda(usuario.mesDeuda, usuario.anioDeuda)}` : ''}
                   </span>
                 )}
                 {usuario.driveItemId && (

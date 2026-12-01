@@ -66,6 +66,8 @@ namespace MMEntrenamiento.Application.DTOs.Usuarios
         public PlanAlumnoDto? Plan { get; set; }
         public FichaResumenDto FichaTecnica { get; set; } = new();
         public bool Deudor { get; set; }
+        public int? MesDeuda { get; set; }
+        public int? AnioDeuda { get; set; }
         public List<HistorialClaseDto> Historial30Dias { get; set; } = new();
     }
 }

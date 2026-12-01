@@ -55,6 +55,8 @@ export const InicioAlumno = () => {
         mensajeImportante: anuncio?.mensaje || MENSAJE_SIN_AVISOS,
         plan: resumen.plan,
         deudor: resumen.deudor,
+        mesDeuda: resumen.mesDeuda,
+        anioDeuda: resumen.anioDeuda,
         proximasClases: misTurnos.proximasClases ?? []
       });
     } catch (error) {
@@ -196,7 +198,10 @@ export const InicioAlumno = () => {
                       </>
                     );
                 } else {
-                  const fechaVenc = new Date(anioActual, mesActual, 15);
+                  // Vence el 15 del mes más viejo que debe (puede ser el mes anterior).
+                  const fechaVenc = datosDashboard.mesDeuda
+                    ? new Date(datosDashboard.anioDeuda, datosDashboard.mesDeuda - 1, 15)
+                    : new Date(anioActual, mesActual, 15);
                   const diferenciaTiempo = fechaVenc.getTime() - hoy.getTime();
                   const diasRestantes = Math.ceil(diferenciaTiempo / (1000 * 3600 * 24));
 

@@ -77,14 +77,17 @@ namespace MMEntrenamiento.Application.Services
         }
 
         // Arma el directorio con un número fijo de consultas (no una por usuario).
-        // Deudor = alumno con membresía asignada y sin ningún pago registrado para el mes calendario actual.
+        // Deudor = alumno con membresía asignada que debe el mes anterior, o el actual pasado el período de gracia
+        // (ver DeudaHelper). MesDeuda/AnioDeuda indican el mes más viejo adeudado.
         private async Task<List<UsuarioDirectorioDto>> ConstruirDirectorioAsync(Guid? soloUsuarioId)
         {
             var hoyArgentina = DateTime.UtcNow.AddHours(-3);
             var mesActual = hoyArgentina.Month;
             var anioActual = hoyArgentina.Year;
 
-            bool periodoDeGracia = hoyArgentina.Day <= 10;
+            var mesAnteriorFecha = hoyArgentina.AddMonths(-1);
+            var mesAnterior = mesAnteriorFecha.Month;
+            var anioAnterior = mesAnteriorFecha.Year;
 
             var usuarios = (await _unitOfWork.Usuarios.FindAsync(
                 u => soloUsuarioId == null || u.Id == soloUsuarioId,
@@ -95,8 +98,17 @@ namespace MMEntrenamiento.Application.Services
                     c => c.Anio == anioActual && c.Mes == mesActual && (soloUsuarioId == null || c.UsuarioId == soloUsuarioId)))
                 .ToDictionary(c => c.UsuarioId);
 
-            var usuariosConPagoDelMes = (await _unitOfWork.Pagos.FindAsync(
-                    p => p.AnioAbonado == anioActual && p.MesAbonado == mesActual && (soloUsuarioId == null || p.UsuarioId == soloUsuarioId)))
+            var pagosRecientes = (await _unitOfWork.Pagos.FindAsync(
+                    p => ((p.AnioAbonado == anioActual && p.MesAbonado == mesActual)
+                          || (p.AnioAbonado == anioAnterior && p.MesAbonado == mesAnterior))
+                         && (soloUsuarioId == null || p.UsuarioId == soloUsuarioId)))
+                .ToList();
+            var usuariosConPagoDelMes = pagosRecientes
+                .Where(p => p.AnioAbonado == anioActual && p.MesAbonado == mesActual)
+                .Select(p => p.UsuarioId)
+                .ToHashSet();
+            var usuariosConPagoMesAnterior = pagosRecientes
+                .Where(p => p.AnioAbonado == anioAnterior && p.MesAbonado == mesAnterior)
                 .Select(p => p.UsuarioId)
                 .ToHashSet();
 
@@ -111,6 +123,14 @@ namespace MMEntrenamiento.Application.Services
                 if (creditosPorUsuario.TryGetValue(u.Id, out var creditosMes))
                     creditosDisponibles = (creditosMes.CreditosBase + creditosMes.CreditosArrastrados) - creditosMes.CreditosUsados;
 
+                (int Mes, int Anio)? deuda = (rol == "Alumno" && u.MembresiaActual != null)
+                    ? DeudaHelper.MesMasViejoAdeudado(
+                        hoyArgentina,
+                        u.FechaAlta,
+                        usuariosConPagoDelMes.Contains(u.Id),
+                        usuariosConPagoMesAnterior.Contains(u.Id))
+                    : null;
+
                 return new UsuarioDirectorioDto
                 {
                     Id = u.Id,
@@ -123,7 +143,9 @@ namespace MMEntrenamiento.Application.Services
                     DriveItemId = u.OneDrivePlan?.DriveItemId,
                     Rol = rol,
                     MembresiaId = u.MembresiaActual?.Id,
-                    Deudor = !periodoDeGracia && rol == "Alumno" && u.MembresiaActual != null && !usuariosConPagoDelMes.Contains(u.Id)
+                    Deudor = deuda != null,
+                    MesDeuda = deuda?.Mes,
+                    AnioDeuda = deuda?.Anio
                 };
             }).ToList();
         }

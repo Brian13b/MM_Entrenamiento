@@ -14,7 +14,7 @@ import { reservasService } from '../../services/reservasService';
 import { usuarioService } from '../../services/usuarioService';
 import { AgregarTurnoUsuario } from '../admin/usuarios/AgregarTurnoUsuario';
 import { useConfirm } from '../../hooks/useConfirm';
-import { etiquetaTurno, formatearHora, nombreDiaSemana, etiquetaTipoReserva, esNotFound } from '../../utils/fechas';
+import { etiquetaTurno, formatearHora, nombreDiaSemana, etiquetaTipoReserva, esNotFound, etiquetaMesDeuda } from '../../utils/fechas';
 import { PlanFrame } from '../../components/perfil/PlanFrame';
 import { obtenerUrlEditable } from '../../utils/onedrive';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -424,7 +424,7 @@ export const PerfilUsuario = ({ basePath = '/admin/usuarios' }) => {
                 )}
                 {usuario.deudor && (
                   <span className="text-[10px] font-bold bg-amber-50 text-amber-600 px-2.5 py-1 rounded-md uppercase tracking-wider border border-amber-100">
-                    Deudor
+                    Deudor{usuario.mesDeuda ? ` · ${etiquetaMesDeuda(usuario.mesDeuda, usuario.anioDeuda)}` : ''}
                   </span>
                 )}
               </h1>

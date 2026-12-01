@@ -4,7 +4,7 @@ import { CalendarDaysIcon, UsersIcon, ChartBarIcon, CurrencyDollarIcon, Megaphon
 import toast from 'react-hot-toast';
 import { administracionService } from '../../services/administracionService';
 import { useAuthStore } from '../../store/useAuthStore';
-import { nombreDiaPorIndice } from '../../utils/fechas';
+import { nombreDiaPorIndice, etiquetaMesDeuda } from '../../utils/fechas';
 import { ModalNuevoUsuario } from '../shared/ModalNuevoUsuario';
 import { PanelRetencion } from '../admin/inicio/PanelRetencion';
 
@@ -176,7 +176,7 @@ export const InicioAdmin = () => {
                     <div key={deudor.id} className="bg-gray-50 p-4 rounded-2xl border border-gray-100 flex items-center justify-between gap-3 transition-colors hover:border-red-200">
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-bold text-mm-dark truncate">{deudor.nombreCompleto}</p>
-                        <p className="text-[10px] font-bold text-red-500 uppercase tracking-wider mt-0.5">Falta Pago</p>
+                        <p className="text-[10px] font-bold text-red-500 uppercase tracking-wider mt-0.5">Debe {etiquetaMesDeuda(deudor.mesDeuda, deudor.anioDeuda) || 'el mes'}</p>
                       </div>
                       <button 
                         onClick={() => irAlPerfilDelAlumno(deudor.id)}
