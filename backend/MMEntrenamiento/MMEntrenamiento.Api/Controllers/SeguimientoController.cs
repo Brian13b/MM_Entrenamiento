@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MMEntrenamiento.Application.DTOs.Seguimiento;
 using MMEntrenamiento.Application.Interfaces;
@@ -12,10 +12,12 @@ namespace MMEntrenamiento.Api.Controllers
     public class SeguimientoController : ControllerBase
     {
         private readonly ISeguimientoService _seguimientoService;
+        private readonly IPlanService _planService;
 
-        public SeguimientoController(ISeguimientoService seguimientoService)
+        public SeguimientoController(ISeguimientoService seguimientoService, IPlanService planService)
         {
             _seguimientoService = seguimientoService;
+            _planService = planService;
         }
 
         [HttpGet("mi-ficha")]
@@ -46,6 +48,21 @@ namespace MMEntrenamiento.Api.Controllers
             var plan = await _seguimientoService.ObtenerPlanOneDriveAsync(userId);
 
             return plan != null ? Ok(plan) : NotFound(new { message = "No hay plan de entrenamiento vinculado." });
+        }
+
+        // El alumno solo puede leer su propio plan: el id sale de su sesion, nunca de la URL.
+        [HttpGet("mi-plan/leido")]
+        public async Task<IActionResult> ObtenerMiPlanLeido([FromQuery] bool actualizar = false)
+        {
+            var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            return Ok(await _planService.LeerPlanAsync(userId, actualizar));
+        }
+
+        [HttpGet("plan-leido/{usuarioId}")]
+        [Authorize(Roles = "Profe, Admin")]
+        public async Task<IActionResult> ObtenerPlanLeidoAlumno(Guid usuarioId, [FromQuery] bool actualizar = false)
+        {
+            return Ok(await _planService.LeerPlanAsync(usuarioId, actualizar));
         }
 
         [HttpGet("alumnos")]
