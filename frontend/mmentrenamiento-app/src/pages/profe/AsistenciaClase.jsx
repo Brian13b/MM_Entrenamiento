@@ -7,7 +7,7 @@ import { seguimientoService } from '../../services/seguimientoService';
 import { administracionService } from '../../services/administracionService';
 import { reservasService } from '../../services/reservasService';
 import { etiquetaTurno, formatearHora, esNotFound } from '../../utils/fechas';
-import { PlanFrame } from '../../components/perfil/PlanFrame';
+import { PlanDeAlumno } from '../../components/plan/VistaPlan';
 import { obtenerUrlEditable } from '../../utils/onedrive';
 import { useConfirm } from '../../hooks/useConfirm';
 
@@ -61,7 +61,7 @@ const PanelDetalles = ({ alumno, ficha }) => {
             </h3>
             <div className="flex-1 min-h-100 bg-gray-50 rounded-2xl overflow-hidden border border-gray-100 relative">
               {ficha.driveItemId ? (
-                <PlanFrame url={ficha.driveItemId} />
+                <PlanDeAlumno usuarioId={alumno.usuarioId} urlRespaldo={ficha.driveItemId} urlEditable={obtenerUrlEditable(ficha.driveItemId)} />
               ) : (
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6">
                   <span className="text-4xl mb-2">📋</span>

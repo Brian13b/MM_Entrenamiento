@@ -17,6 +17,14 @@ export const seguimientoService = {
     const response = await api.get('/seguimiento/mi-plan');
     return response.data;
   },
+  getMiPlanLeido: async (actualizar = false) => {
+    const response = await api.get('/seguimiento/mi-plan/leido', { params: { actualizar } });
+    return response.data;
+  },
+  getPlanLeidoAlumno: async (usuarioId, actualizar = false) => {
+    const response = await api.get(`/seguimiento/plan-leido/${usuarioId}`, { params: { actualizar } });
+    return response.data;
+  },
   getFichaAlumno: async (usuarioId) => {
     const response = await api.get(`/seguimiento/ficha/${usuarioId}`);
     return response.data;

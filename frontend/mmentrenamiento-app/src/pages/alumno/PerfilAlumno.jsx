@@ -8,7 +8,7 @@ import { pushService } from '../../services/pushService';
 import { Modal } from '../../components/ui/Modal';
 import { useConfirm } from '../../hooks/useConfirm';
 import { useWhatsAppGimnasio } from '../../hooks/useWhatsAppGimnasio';
-import { PlanFrame } from '../../components/perfil/PlanFrame';
+import { MiPlan } from '../../components/plan/VistaPlan';
 import { obtenerUrlEditable } from '../../utils/onedrive';
 import { PencilIcon, LockClosedIcon, ArrowRightOnRectangleIcon, ChevronRightIcon, ArrowTopRightOnSquareIcon, BellIcon, ArrowPathIcon, BellSlashIcon } from '@heroicons/react/24/outline';
 
@@ -547,7 +547,7 @@ export const PerfilAlumno = () => {
             <div className="p-0 bg-mm-light min-h-100 flex flex-col">
               {planDriveItem ? (
                 <div className="flex-1 w-full relative">
-                   <PlanFrame url={planDriveItem} />
+                   <MiPlan urlRespaldo={planDriveItem} />
                 </div>
               ) : (
                 <div className="flex flex-col items-center justify-center flex-1 p-8 text-center">
