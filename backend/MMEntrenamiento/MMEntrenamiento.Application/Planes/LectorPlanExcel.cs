@@ -94,6 +94,9 @@ public static partial class LectorPlanExcel
                 int.Parse(m.Groups[1].Value),
                 titulo.Length == 0 ? null : titulo,
                 ColumnaSemana.Select(c => DespuesDeDosPuntos(Texto(hoja, f - 1, c))).ToList(),
+                // El profe pinta de amarillo la celda de la fecha al dar el día por entrenado, aunque no escriba la fecha.
+                // Otros colores (el verde de la plantilla, por ejemplo) no marcan nada.
+                ColumnaSemana.Select(c => ColorDe(libro, hoja.Cell(f - 1, c)) == "amarillo").ToList(),
                 LeerMovilidad(libro, hoja, f),
                 LeerBloques(libro, hoja, f + 1, ultima)));
         }
@@ -251,22 +254,22 @@ public static partial class LectorPlanExcel
         return resto.Length == 0 ? null : resto;
     }
 
-    private static string? ColorDe(XLWorkbook libro, IXLCell celda)
+    private static string? ColorDe(XLWorkbook libro, IXLCell celda) =>
+        RellenoDe(libro, celda) is { } c ? ClasificadorColor.Clasificar(c.R, c.G, c.B) : null;
+
+    private static Color? RellenoDe(XLWorkbook libro, IXLCell celda)
     {
         if (celda.IsMerged()) celda = celda.MergedRange().FirstCell();
         var relleno = celda.Style.Fill;
         if (relleno.PatternType == XLFillPatternValues.None) return null;
         var xl = relleno.BackgroundColor;
-        Color color;
         if (xl.ColorType == XLColorType.Theme)
         {
-            color = libro.Theme.ResolveThemeColor(xl.ThemeColor).Color;
+            var color = libro.Theme.ResolveThemeColor(xl.ThemeColor).Color;
             var tinte = xl.ThemeTint;
             int Aclarar(int v) => (int)Math.Round(tinte >= 0 ? v + (255 - v) * tinte : v * (1 + tinte));
-            color = Color.FromArgb(Aclarar(color.R), Aclarar(color.G), Aclarar(color.B));
+            return Color.FromArgb(Aclarar(color.R), Aclarar(color.G), Aclarar(color.B));
         }
-        else color = xl.Color;
-
-        return ClasificadorColor.Clasificar(color.R, color.G, color.B);
+        return xl.Color;
     }
 }
