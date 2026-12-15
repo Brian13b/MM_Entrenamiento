@@ -56,6 +56,11 @@ export const VistaPlan = ({ cargar, vista = 'alumno', urlRespaldo, urlEditable, 
             {errorRed ? 'No se pudo consultar el plan.' : plan.mensaje} Se muestra el Excel original.
           </p>
         )}
+        {vista === 'staff' && urlEditable && (
+          <div className="flex justify-end">
+            <a className={accion} href={urlEditable} target="_blank" rel="noopener noreferrer">Editar en Excel ↗</a>
+          </div>
+        )}
         {urlRespaldo && <PlanFrame url={urlRespaldo} alto={alto} />}
       </div>
     );

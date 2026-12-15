@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { 
   ArrowLeftIcon, CurrencyDollarIcon, ClipboardDocumentCheckIcon, 
   LinkIcon, NoSymbolIcon, PlusCircleIcon, MinusCircleIcon, 
-  PhoneIcon, StarIcon, CalendarDaysIcon, TrashIcon, PencilSquareIcon, ArrowTopRightOnSquareIcon, EyeIcon, EyeSlashIcon
+  PhoneIcon, StarIcon, CalendarDaysIcon, TrashIcon, PencilSquareIcon, EyeIcon, EyeSlashIcon
 } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
 
@@ -516,11 +516,6 @@ export const PerfilUsuario = ({ basePath = '/admin/usuarios' }) => {
                 </div>
                 <h2 className="text-lg font-bold text-mm-dark flex items-center gap-3">
                   Plan de Entrenamiento
-                  {ficha?.driveItemId && (
-                    <a href={obtenerUrlEditable(ficha.driveItemId)} target="_blank" rel="noopener noreferrer" className="text-xs font-bold text-sky-600 bg-sky-50 px-3 py-1.5 rounded-lg hover:bg-sky-100 transition-colors flex items-center gap-1">
-                      Abrir normal <ArrowTopRightOnSquareIcon className="w-4 h-4" />
-                    </a>
-                  )}
                 </h2>
               </div>
               
