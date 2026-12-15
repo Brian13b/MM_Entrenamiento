@@ -8,6 +8,7 @@ namespace MMEntrenamiento.Application.Services
     public static class DeudaHelper
     {
         public const int DiasDeGracia = 10;
+        public const int DiaVencimiento = 15;
 
         public static (int Mes, int Anio)? MesMasViejoAdeudado(
             DateTime hoyArgentina,
@@ -26,6 +27,20 @@ namespace MMEntrenamiento.Application.Services
                 return (hoyArgentina.Month, hoyArgentina.Year);
 
             return null;
+        }
+
+        // La membresia vence el dia 15: del mes mas viejo que se debe; si no se debe nada,
+        // de este mes cuando todavia no se pago, o del siguiente cuando ya esta pago.
+        public static DateOnly Vencimiento(
+            DateTime hoyArgentina,
+            (int Mes, int Anio)? deuda,
+            bool pagoMesActual)
+        {
+            if (deuda is { } d)
+                return new DateOnly(d.Anio, d.Mes, DiaVencimiento);
+
+            var esteMes = new DateOnly(hoyArgentina.Year, hoyArgentina.Month, DiaVencimiento);
+            return pagoMesActual ? esteMes.AddMonths(1) : esteMes;
         }
     }
 }

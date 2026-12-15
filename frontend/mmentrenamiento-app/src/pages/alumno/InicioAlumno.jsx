@@ -9,7 +9,7 @@ import { membresiasService } from '../../services/membresiasService';
 import { administracionService } from '../../services/administracionService';
 import { usuarioService } from '../../services/usuarioService';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { etiquetaTurno, etiquetaTipoReserva, esNotFound, claseYaInicio } from '../../utils/fechas';
+import { etiquetaTurno, etiquetaTipoReserva, esNotFound, claseYaInicio, diasHasta, parsearFechaIso } from '../../utils/fechas';
 
 const MENSAJE_SIN_AVISOS = "No hay avisos nuevos por el momento.";
 
@@ -54,9 +54,6 @@ export const InicioAlumno = () => {
         turnosFijosSemana: misTurnos.turnosFijosActivos ?? 0,
         mensajeImportante: anuncio?.mensaje || MENSAJE_SIN_AVISOS,
         plan: resumen.plan,
-        deudor: resumen.deudor,
-        mesDeuda: resumen.mesDeuda,
-        anioDeuda: resumen.anioDeuda,
         proximasClases: misTurnos.proximasClases ?? []
       });
     } catch (error) {
@@ -176,16 +173,14 @@ export const InicioAlumno = () => {
           <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-6 rounded-2xl px-4 py-4 bg-mm-dark mt-auto">
             {datosDashboard.plan ? (
               (() => {
-                const hoy = new Date();
-                hoy.setHours(0, 0, 0, 0);
-                
-                const anioActual = hoy.getFullYear();
-                const mesActual = hoy.getMonth();
+                // La fecha la calcula el backend: 15 del mes que se debe, de este mes si
+                // todavía no se pagó, o del siguiente si ya está pago.
+                const { vencimiento } = datosDashboard.plan;
+                const diasRestantes = diasHasta(vencimiento);
+                const pagoAlDia = parsearFechaIso(vencimiento) > new Date()
+                  && parsearFechaIso(vencimiento).getMonth() !== new Date().getMonth();
 
-                if (!datosDashboard.deudor) {
-                  const fechaVenc = new Date(anioActual, mesActual + 1, 15);
-                  const diasRestantes = Math.ceil((fechaVenc.getTime() - hoy.getTime()) / (1000 * 3600 * 24));
-                  
+                if (pagoAlDia) {
                   return (
                       <>
                         <p className="text-sm font-medium text-mm-light text-center">
@@ -197,52 +192,45 @@ export const InicioAlumno = () => {
                         </p>
                       </>
                     );
-                } else {
-                  // Vence el 15 del mes más viejo que debe (puede ser el mes anterior).
-                  const fechaVenc = datosDashboard.mesDeuda
-                    ? new Date(datosDashboard.anioDeuda, datosDashboard.mesDeuda - 1, 15)
-                    : new Date(anioActual, mesActual, 15);
-                  const diferenciaTiempo = fechaVenc.getTime() - hoy.getTime();
-                  const diasRestantes = Math.ceil(diferenciaTiempo / (1000 * 3600 * 24));
+                }
 
-                  if (diasRestantes > 0) {
-                    return (
-                      <>
-                        <p className="text-sm font-medium text-mm-light text-center">
-                          Recordá que el <span className="text-mm-purple font-bold">día 15</span> vence la membresía.
-                        </p>
-                        <span className="h-px w-full sm:h-5 sm:w-px bg-gray-600 my-1 sm:my-0" />
-                        <p className="text-sm font-medium text-mm-light text-center">
-                          Faltan <span className="text-mm-purple font-bold">{diasRestantes} {diasRestantes === 1 ? 'día' : 'días'}</span>, no te olvides de <span className="text-mm-purple font-bold">abonarla</span>.
-                        </p>
-                      </>
-                    );
+                if (diasRestantes > 0) {
+                  return (
+                    <>
+                      <p className="text-sm font-medium text-mm-light text-center">
+                        Recordá que el <span className="text-mm-purple font-bold">día 15</span> vence la membresía.
+                      </p>
+                      <span className="h-px w-full sm:h-5 sm:w-px bg-gray-600 my-1 sm:my-0" />
+                      <p className="text-sm font-medium text-mm-light text-center">
+                        Faltan <span className="text-mm-purple font-bold">{diasRestantes} {diasRestantes === 1 ? 'día' : 'días'}</span>, no te olvides de <span className="text-mm-purple font-bold">abonarla</span>.
+                      </p>
+                    </>
+                  );
                 } else if (diasRestantes === 0) {
-                    return (
-                      <>
-                        <p className="text-sm font-bold text-mm-purple text-center">
-                          ¡Tu membresía vence hoy 15!
-                        </p>
-                        <span className="h-px w-full sm:h-5 sm:w-px bg-gray-600 my-1 sm:my-0" />
-                        <p className="text-sm font-medium text-mm-light text-center">
-                          No te olvides de <span className="text-mm-purple font-bold">abonarla</span>.
-                        </p>
-                      </>
-                    );
-                  } else {
-                    const diasVencida = Math.abs(diasRestantes);
-                    return (
-                      <>
-                        <p className="text-sm font-bold text-mm-light text-center">
-                          Tu membresía se encuentra vencida hace {diasVencida} {diasVencida === 1 ? 'día' : 'días'}.
-                        </p>
-                        <span className="h-px w-full sm:h-5 sm:w-px bg-gray-600 my-1 sm:my-0" />
-                        <p className="text-sm font-medium text-mm-light text-center">
-                          Por favor, <span className="text-mm-purple font-bold">regularizá tu situación</span>.
-                        </p>
-                      </>
-                    );
-                  }
+                  return (
+                    <>
+                      <p className="text-sm font-bold text-mm-purple text-center">
+                        ¡Tu membresía vence hoy 15!
+                      </p>
+                      <span className="h-px w-full sm:h-5 sm:w-px bg-gray-600 my-1 sm:my-0" />
+                      <p className="text-sm font-medium text-mm-light text-center">
+                        No te olvides de <span className="text-mm-purple font-bold">abonarla</span>.
+                      </p>
+                    </>
+                  );
+                } else {
+                  const diasVencida = Math.abs(diasRestantes);
+                  return (
+                    <>
+                      <p className="text-sm font-bold text-mm-light text-center">
+                        Tu membresía se encuentra vencida hace {diasVencida} {diasVencida === 1 ? 'día' : 'días'}.
+                      </p>
+                      <span className="h-px w-full sm:h-5 sm:w-px bg-gray-600 my-1 sm:my-0" />
+                      <p className="text-sm font-medium text-mm-light text-center">
+                        Por favor, <span className="text-mm-purple font-bold">regularizá tu situación</span>.
+                      </p>
+                    </>
+                  );
                 }
               })()
             ) : (

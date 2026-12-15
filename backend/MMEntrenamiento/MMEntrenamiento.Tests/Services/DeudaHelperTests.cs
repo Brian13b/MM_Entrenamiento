@@ -52,6 +52,28 @@ namespace MMEntrenamiento.Tests.Services
         }
 
         [Fact]
+        public void Vencimiento_MesActualSinPagarEnPlazo_Es15DeEsteMes()
+        {
+            DeudaHelper.Vencimiento(new DateTime(2026, 12, 9), null, false)
+                .Should().Be(new DateOnly(2026, 12, 15));
+        }
+
+        [Fact]
+        public void Vencimiento_MesActualPagado_Es15DelMesSiguiente()
+        {
+            DeudaHelper.Vencimiento(new DateTime(2026, 12, 9), null, true)
+                .Should().Be(new DateOnly(2027, 1, 15));
+        }
+
+        [Fact]
+        public void Vencimiento_ConDeudaDeMesPasado_Es15DeEseMes()
+        {
+            // Aunque el mes actual este pagado, manda lo que se debe.
+            DeudaHelper.Vencimiento(new DateTime(2027, 1, 9), (12, 2026), true)
+                .Should().Be(new DateOnly(2026, 12, 15));
+        }
+
+        [Fact]
         public void Enero_MesAnteriorEsDiciembreDelAnioPrevio()
         {
             DeudaHelper.MesMasViejoAdeudado(new DateTime(2027, 1, 5), AltaVieja, false, false)

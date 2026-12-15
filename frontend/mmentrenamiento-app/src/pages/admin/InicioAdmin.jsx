@@ -60,7 +60,7 @@ export const InicioAdmin = () => {
     navigate(`/admin/usuarios/${id}`);
   };
 
-  const deudores = usuarios.filter(u => u.deudor);
+  const deudores = usuarios.filter(u => u.deudor && u.activo);
 
   return (
     <div className="animate-fade-in max-w-6xl mx-auto pb-10">

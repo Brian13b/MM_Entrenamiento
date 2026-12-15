@@ -303,7 +303,7 @@ namespace MMEntrenamiento.Application.Services
 
             var directorio = await ConstruirDirectorioAsync(null);
             var alumnosActivos = directorio.Count(u => u.Rol == "Alumno" && u.Activo);
-            var pagosPendientes = directorio.Count(u => u.Deudor);
+            var pagosPendientes = directorio.Count(u => u.Deudor && u.Activo);
 
             var lunes = hoy.AddDays(-(((int)hoy.DayOfWeek + 6) % 7));
             var domingo = lunes.AddDays(6);

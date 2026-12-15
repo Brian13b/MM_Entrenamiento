@@ -15,7 +15,7 @@ import { usuarioService } from '../../services/usuarioService';
 import { AgregarTurnoUsuario } from '../admin/usuarios/AgregarTurnoUsuario';
 import { useConfirm } from '../../hooks/useConfirm';
 import { etiquetaTurno, formatearHora, nombreDiaSemana, etiquetaTipoReserva, esNotFound, etiquetaMesDeuda } from '../../utils/fechas';
-import { PlanFrame } from '../../components/perfil/PlanFrame';
+import { PlanDeAlumno } from '../../components/plan/VistaPlan';
 import { obtenerUrlEditable } from '../../utils/onedrive';
 import { useAuthStore } from '../../store/useAuthStore';
 import { urlAvatar } from '../../utils/avatar';
@@ -524,7 +524,7 @@ export const PerfilUsuario = ({ basePath = '/admin/usuarios' }) => {
                 </h2>
               </div>
               
-              {ficha?.driveItemId ? <PlanFrame url={ficha.driveItemId} colapsable /> : <p className="text-sm text-gray-400 italic">Este alumno todavía no tiene un plan vinculado.</p>}
+              {ficha?.driveItemId ? <PlanDeAlumno usuarioId={id} urlRespaldo={ficha.driveItemId} urlEditable={obtenerUrlEditable(ficha.driveItemId)} /> : <p className="text-sm text-gray-400 italic">Este alumno todavía no tiene un plan vinculado.</p>}
             </div>
             
             <div className="flex flex-col gap-3 mt-2">

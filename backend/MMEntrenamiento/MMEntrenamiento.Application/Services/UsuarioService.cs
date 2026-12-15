@@ -75,20 +75,9 @@ namespace MMEntrenamiento.Application.Services
                 .TakeWhile(r => r.Estado == EstadoReserva.Asistio)
                 .Count();
 
-            PlanAlumnoDto? plan = null;
-            if (usuario.MembresiaActual != null)
-            {
-                plan = new PlanAlumnoDto
-                {
-                    Nombre = usuario.MembresiaActual.Nombre,
-                    VecesPorSemana = usuario.MembresiaActual.LimiteTurnosFijos,
-                    Estado = usuario.EstadoCuenta == EstadoCuenta.Activo ? "Activo" : "Inactivo",
-                    Vencimiento = new DateOnly(hoy.Year, hoy.Month, 15)
-                };
-            }
-
             var hoyArgentina = DateTime.UtcNow.AddHours(-3);
             (int Mes, int Anio)? deuda = null;
+            PlanAlumnoDto? plan = null;
 
             if (usuario.MembresiaActual != null)
             {
@@ -105,6 +94,14 @@ namespace MMEntrenamiento.Application.Services
                     p.AnioAbonado == mesAnteriorFecha.Year);
 
                 deuda = DeudaHelper.MesMasViejoAdeudado(hoyArgentina, usuario.FechaAlta, pagoEsteMes, pagoMesAnterior);
+
+                plan = new PlanAlumnoDto
+                {
+                    Nombre = usuario.MembresiaActual.Nombre,
+                    VecesPorSemana = usuario.MembresiaActual.LimiteTurnosFijos,
+                    Estado = usuario.EstadoCuenta == EstadoCuenta.Activo ? "Activo" : "Inactivo",
+                    Vencimiento = DeudaHelper.Vencimiento(hoyArgentina, deuda, pagoEsteMes)
+                };
             }
 
             var historialDto = todasLasReservasRecientes.Select(r => new HistorialClaseDto
