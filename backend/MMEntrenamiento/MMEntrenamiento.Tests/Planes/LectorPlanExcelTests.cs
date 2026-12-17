@@ -149,3 +149,25 @@ public class LectorPlanExcelColorFechaTests
         Assert.Equal([false, false, false, false], dia.EntrenadoMarcado);
     }
 }
+
+public class LectorPlanExcelEjercicioCargadaTests
+{
+    [Fact]
+    public void UnEjercicioLlamadoCargada_NoCortaLaLecturaDelDia()
+    {
+        var libro = new ClosedXML.Excel.XLWorkbook(LibroDePrueba.Crear());
+        var hoja = libro.Worksheet("Meso 2");
+        // El primer ejercicio del último día pasa a llamarse como el movimiento "Cargada".
+        var ultimo = hoja.Column(2).CellsUsed().Last(c => c.GetString() == "Peso muerto convencional");
+        ultimo.Value = "Cargada + empuje de cadera";
+        var ms = new MemoryStream();
+        libro.SaveAs(ms);
+        ms.Position = 0;
+
+        var dias = Assert.Single(LectorPlanExcel.Leer(ms).Mesos).Dias;
+
+        var dia3 = dias[2];
+        Assert.Equal(dias[0].Bloques.Sum(b => b.Ejercicios.Count), dia3.Bloques.Sum(b => b.Ejercicios.Count));
+        Assert.Contains(dia3.Bloques.SelectMany(b => b.Ejercicios), e => e.Nombre.StartsWith("Cargada"));
+    }
+}

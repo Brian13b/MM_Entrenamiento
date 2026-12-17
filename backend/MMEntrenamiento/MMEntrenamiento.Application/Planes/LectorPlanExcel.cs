@@ -114,8 +114,13 @@ public static partial class LectorPlanExcel
         EncabezadoDia().IsMatch(Normalizar(Texto(hoja, fila, 2))) &&
         Normalizar(Texto(hoja, fila, 3)).StartsWith("SERIE");
 
+    // La fila de semana dice "S1 - CARGADA: fecha". Hay que pedir ese formato: un ejercicio
+    // llamado "Cargada" (el movimiento) no puede confundirse con el separador.
+    [GeneratedRegex(@"^S\d+\s*[-–—:]?\s*CARGADA")]
+    private static partial Regex SemanaCargada();
+
     private static bool EsFilaCargada(IXLWorksheet hoja, int fila) =>
-        Enumerable.Range(1, 14).Any(c => Normalizar(Texto(hoja, fila, c)).Contains("CARGADA"));
+        Enumerable.Range(1, 14).Any(c => SemanaCargada().IsMatch(Normalizar(Texto(hoja, fila, c))));
 
     private static List<BloquePlan> LeerBloques(XLWorkbook libro, IXLWorksheet hoja, int desde, int ultima)
     {
