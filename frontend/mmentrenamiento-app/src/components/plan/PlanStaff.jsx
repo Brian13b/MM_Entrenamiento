@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Movilidad, Pastilla } from './comunes'
 import {
-  cantidadEjercicios, colorDelBloque, limpio, semanaActual, seriesDelBloque, textoReps, tituloDia,
+  COLORES, cantidadEjercicios, colorDelBloque, limpio, semanaActual, seriesDelBloque, textoReps, tituloDia,
 } from './planes'
 
 const SEMANAS = [0, 1, 2, 3]
@@ -86,12 +86,17 @@ export default function PlanStaff({ meso }) {
           <thead>
             <tr className="border-b-2 border-gray-200 text-gray-500">
               <th className="px-2 text-left font-semibold">Ejercicio</th>
-              {SEMANAS.map((s) => (
-                <th key={s} className={`py-3 font-semibold ${s === actual ? 'bg-mm-purple/10' : ''}`}>
+              {SEMANAS.map((s) => {
+                // Fecha en amarillo en el Excel: el profe dio ese día por entrenado, tenga o no escrita la fecha.
+                const pintada = dia.entrenadoMarcado?.[s];
+                return (
+                <th key={s} className={`py-3 font-semibold ${pintada ? COLORES.amarillo.fondo : ''} ${s === actual ? (pintada ? 'border-b-4 border-mm-purple' : 'bg-mm-purple/10') : ''}`}
+                  >
                   Semana {s + 1}
                   {dia.fechasEntrenado[s] && <span className="block font-medium">{dia.fechasEntrenado[s]}</span>}
                 </th>
-              ))}
+                );
+              })}
             </tr>
           </thead>
           <tbody>

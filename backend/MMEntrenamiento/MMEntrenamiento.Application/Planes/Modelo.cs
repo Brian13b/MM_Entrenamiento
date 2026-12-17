@@ -15,7 +15,7 @@ public record EncabezadoPlan(
 public record CargaMaxima(string Ejercicio, string Peso, string Repeticiones);
 
 public record DiaPlan(
-    int Numero, string? Titulo, IReadOnlyList<string?> FechasEntrenado,
+    int Numero, string? Titulo, IReadOnlyList<string?> FechasEntrenado, IReadOnlyList<bool> EntrenadoMarcado,
     IReadOnlyList<BloquePlan> Movilidad, IReadOnlyList<BloquePlan> Bloques);
 
 public record BloquePlan(string Nombre, IReadOnlyList<EjercicioPlan> Ejercicios);

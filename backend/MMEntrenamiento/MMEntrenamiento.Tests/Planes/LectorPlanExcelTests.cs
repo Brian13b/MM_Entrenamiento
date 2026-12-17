@@ -118,3 +118,56 @@ public class LectorPlanExcelMensajesTests
         Assert.DoesNotContain("DIA", error.Motivo);
     }
 }
+
+public class LectorPlanExcelColorFechaTests
+{
+    private static DiaPlan LeerConFechas(params (int Columna, string Color)[] pintadas)
+    {
+        var libro = new ClosedXML.Excel.XLWorkbook(LibroDePrueba.Crear());
+        // Fila "DIA 1: fecha" del primer día; las semanas empiezan en las columnas C, F, I y L.
+        foreach (var (columna, color) in pintadas)
+            libro.Worksheet("Meso 2").Cell(10, columna).Style.Fill.BackgroundColor = ClosedXML.Excel.XLColor.FromHtml(color);
+        var ms = new MemoryStream();
+        libro.SaveAs(ms);
+        ms.Position = 0;
+        return Assert.Single(LectorPlanExcel.Leer(ms).Mesos).Dias[0];
+    }
+
+    [Fact]
+    public void MarcaComoEntrenadasLasSemanasConLaFechaAmarilla()
+    {
+        var dia = LeerConFechas((3, "#FFFF00"), (9, "#FFE699"));
+
+        Assert.Equal([true, false, true, false], dia.EntrenadoMarcado);
+    }
+
+    [Fact]
+    public void ElVerdeDeLaPlantillaYOtrosColoresNoMarcanNada()
+    {
+        var dia = LeerConFechas((3, "#00B050"), (6, "#FF0000"));
+
+        Assert.Equal([false, false, false, false], dia.EntrenadoMarcado);
+    }
+}
+
+public class LectorPlanExcelEjercicioCargadaTests
+{
+    [Fact]
+    public void UnEjercicioLlamadoCargada_NoCortaLaLecturaDelDia()
+    {
+        var libro = new ClosedXML.Excel.XLWorkbook(LibroDePrueba.Crear());
+        var hoja = libro.Worksheet("Meso 2");
+        // El primer ejercicio del último día pasa a llamarse como el movimiento "Cargada".
+        var ultimo = hoja.Column(2).CellsUsed().Last(c => c.GetString() == "Peso muerto convencional");
+        ultimo.Value = "Cargada + empuje de cadera";
+        var ms = new MemoryStream();
+        libro.SaveAs(ms);
+        ms.Position = 0;
+
+        var dias = Assert.Single(LectorPlanExcel.Leer(ms).Mesos).Dias;
+
+        var dia3 = dias[2];
+        Assert.Equal(dias[0].Bloques.Sum(b => b.Ejercicios.Count), dia3.Bloques.Sum(b => b.Ejercicios.Count));
+        Assert.Contains(dia3.Bloques.SelectMany(b => b.Ejercicios), e => e.Nombre.StartsWith("Cargada"));
+    }
+}

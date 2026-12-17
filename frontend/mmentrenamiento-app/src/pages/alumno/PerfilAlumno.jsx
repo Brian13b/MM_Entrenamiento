@@ -9,8 +9,7 @@ import { Modal } from '../../components/ui/Modal';
 import { useConfirm } from '../../hooks/useConfirm';
 import { useWhatsAppGimnasio } from '../../hooks/useWhatsAppGimnasio';
 import { MiPlan } from '../../components/plan/VistaPlan';
-import { obtenerUrlEditable } from '../../utils/onedrive';
-import { PencilIcon, LockClosedIcon, ArrowRightOnRectangleIcon, ChevronRightIcon, ArrowTopRightOnSquareIcon, BellIcon, ArrowPathIcon, BellSlashIcon } from '@heroicons/react/24/outline';
+import { PencilIcon, LockClosedIcon, ArrowRightOnRectangleIcon, ChevronRightIcon, BellIcon, ArrowPathIcon, BellSlashIcon } from '@heroicons/react/24/outline';
 
 const formatearVencimiento = (fechaIso) => {
   if (!fechaIso) return '';
@@ -512,14 +511,6 @@ export const PerfilAlumno = () => {
               <div>
                 <div className="flex items-center gap-4 mb-1">
                   <h3 className="text-mm-dark font-display font-black text-xl">Mi Plan de Entrenamiento</h3>
-                  {planDriveItem && (
-                    <a
-                      href={obtenerUrlEditable(planDriveItem)} target="_blank" rel="noopener noreferrer"
-                      className="flex items-center gap-1.5 text-xs font-bold text-mm-purple bg-purple-50 px-3 py-1.5 rounded-lg hover:bg-purple-100 transition-colors"
-                    >
-                      Abrir normal <ArrowTopRightOnSquareIcon className="w-4 h-4" />
-                    </a>
-                  )}
                 </div>
                 {planTexto.valor !== null ? (
                   <p className="text-sm text-gray-500 font-medium">Membresía: <strong className="text-mm-purple">{planTexto.valor} {planTexto.detalle}</strong></p>
